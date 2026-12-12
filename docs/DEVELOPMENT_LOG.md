@@ -61,3 +61,51 @@ Chronological record of the work on NUVÉ: what was done, why, which files chang
 - `npm run build`: passed. Initial JS: 101.6 kB gzip (React, React DOM, React Router).
 - `npm run test:e2e`: 8 tests passed (4 desktop, 4 mobile): root redirect by browser language, language switch persisted, no console errors, unknown locale shows the 404 page.
 - Fixed during the step: the 404 page was both statically and lazily imported, which Vite reported as an ineffective dynamic import. It is now imported statically only.
+
+---
+
+## 2026-12-11 — Direction preview and first deployment
+
+**Done**
+
+- Art direction proposal in French (`docs/LIQUID_DIRECTION_PROPOSAL.md`): concept "surface tension", palette, Fraunces + Instrument Sans, scenes, risks.
+- Standalone interactive preview (`prototypes/direction-preview/index.html`): full-screen shader (milky fluid, melting wordmark, raymarched glass dropper), dive into the serum, collection, ritual, bag.
+- GitHub Pages workflow publishing the preview.
+
+**Verification**
+
+- Workflow run succeeded; the Pages URL answered 200 with the preview.
+
+**Owner feedback**
+
+- The opening was approved ("j'adore l'ouverture"); everything after it was judged cheap and hard to read. This started the reconstruction below.
+
+---
+
+## 2026-12-12 — Reconstruction after the opening
+
+**Done**
+
+- Audit and storyboard (`docs/STORYBOARD.md`, French).
+- The prototype shader ported into the React app as a modular engine (`src/experience/`): same `fluid()`, `word()` and dropper; the opening timeline replayed exactly by `engine.introStep()`.
+- New in the shader: moving camera, milk pool with reflections and contact shadows, four more packages (pump bottle, ribbed amber bottle, jar, tube) with printed labels from a canvas atlas, four matters (water, milk, oil, balm), ritual strata, finale convergence, curtain transition, falling serum drop.
+- Home rebuilt as six scroll scenes: Opening, Matter, Reveal, Collection, Ritual, Final touch. The "Identité" section was removed from the site and its content moved to `docs/ART_DIRECTION.md`. SVG bottles, blobs and glass cards are gone.
+- Commerce: shop (filters, search, sort, URL state), product pages (turnable 3D bottle, three studio views, details, quantity), bag persisted in `localStorage`, ritual added in one action, demo checkout without any payment field, confirmation with a demo reference.
+- Product stills rendered by the engine itself (`scripts/render-packshots.mjs`, 15 WebP files, 304 KB).
+- No-WebGL fallback, reduced-motion mode, dark-picture tone for the chrome, quality tiers and adaptive render scale.
+- Deployment: the app is built with `VITE_BASE=/<repository>/` and published from `dist/`, with `404.html` for deep links.
+- Fonts: Newsreader removed, Fraunces (with SOFT and WONK axes) self-hosted.
+
+**Decisions**
+
+- One raymarched shader rather than Three.js: the opening already was a shader; keeping one pass keeps its look exactly and lets glass refract the type and the matter.
+- Packshots rendered by the site's own engine rather than photos: consistent with the 3D scenes, no stock imagery, no rights issue.
+- The type layer is in screen space and excluded from reflections (see BUGS_AND_FIXES).
+
+**Verification**
+
+- Screenshots with Playwright (software WebGL, forced scale, damping off) of every scene on desktop (1440×900) and mobile (390×844), plus shop and product pages; the opening compared side by side with the prototype at the same moments. Problems found this way are listed in `docs/BUGS_AND_FIXES.md`.
+- Unit tests: 10 files, 43 tests passed (cart, routine, catalogue, demo order, products, stage helpers, scenes, cart store, i18n).
+- `npm run check` (lint, typecheck, unit tests, build) passed; Prettier check clean. Initial JS 395 kB (129.5 kB gzip), the home chunk 12 kB.
+- `npm run test:e2e`: 34 passed (17 desktop, 17 mobile), in software WebGL. The first runs failed because linking the shader blocked the page (see BUGS_AND_FIXES); fixed before this result.
+- Frame rate on real GPUs: not measured (no GPU in the container).
