@@ -1,0 +1,32 @@
+.packshot {
+  background: color-mix(in srgb, var(--tint, var(--cream)) 40%, var(--milk));
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+.qty {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  height: 40px;
+}
+.qty button {
+  width: 40px;
+  height: 38px;
+  border: 0;
+  background: none;
+  font-size: 18px;
+  border-radius: 999px;
+}
+.qty button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.qty output {
+  min-width: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.btn.is-done {
+  background: var(--ink2);
+}

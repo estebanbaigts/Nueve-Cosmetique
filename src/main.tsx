@@ -1,3 +1,11 @@
+import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/fraunces/full-italic.css';
+import '@fontsource-variable/instrument-sans/wdth.css';
+import './styles/global.css';
+import './styles/layout.css';
+import './styles/home.css';
+import './styles/commerce.css';
+import './styles/pages.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
