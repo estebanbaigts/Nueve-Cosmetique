@@ -31,7 +31,6 @@ import {
  * it (see `horizonFrac`, checked by the tests).
  */
 
-const LIGHT_INK: Vec3 = [0.98, 0.93, 0.84];
 const SCREEN_TO_WORLD = 1.6667;
 /** Gloss of the letters' lacquer: full on the wordmark, discreet on titles. */
 const TITLE_GLOSS = 0.3;
@@ -295,7 +294,8 @@ export function collection(get: () => { slot: number; changedAt: number }): Scen
       st.back = preset.back;
       st.deep = preset.deep;
     }
-    st.wInk = sel === 2 ? LIGHT_INK : [...INK];
+    // the backlit amber stays a light picture: dark ink, and the DOM text stays dark too
+    st.wInk = [...INK];
     let selX = 0;
     let selZ = 0;
     for (let i = 0; i < 5; i++) {
@@ -441,7 +441,7 @@ export function productStage(product: Product, getOrbit: () => number, showName 
       st.back = preset.back;
       st.deep = preset.deep;
     }
-    st.wInk = product.slot === 2 ? LIGHT_INK : [...INK];
+    st.wInk = [...INK];
     const b = bottle(st, product.slot);
     const s = c.mobile ? 0.46 : 0.74;
     b.x = 0;

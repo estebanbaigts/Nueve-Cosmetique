@@ -6,18 +6,18 @@ The identity system (palette, typefaces, tempos) lives here. It was shown as a s
 
 ## Palette
 
-| Token     | Hex       | Use                                          |
-| --------- | --------- | -------------------------------------------- |
-| milk      | `#F7F3EE` | base of the fluid, page background, pool     |
-| ivory     | `#EFE7DB` | warm shade of the fluid                      |
-| pearl     | `#E7E3EF` | cool shade, iridescence                      |
-| cream     | `#E9D7C3` | fluid veins, balm                            |
-| nude      | `#C7A08B` | dropper bulb                                 |
-| silver    | `#C9CFD8` | collars, bands, caps                         |
-| blush     | `#EFC8C2` | fluid veins, Recovery Cream                  |
-| ink       | `#2A2226` | type, buttons                                |
-| ink 2     | `#5E4F55` | secondary text                               |
-| light ink | `#FBF1E2` | type over dark pictures (oil, backlit amber) |
+| Token     | Hex       | Use                                                  |
+| --------- | --------- | ---------------------------------------------------- |
+| milk      | `#F7F3EE` | base of the fluid, page background, pool             |
+| ivory     | `#EFE7DB` | warm shade of the fluid                              |
+| pearl     | `#E7E3EF` | cool shade, iridescence                              |
+| cream     | `#E9D7C3` | fluid veins, balm                                    |
+| nude      | `#C7A08B` | dropper bulb                                         |
+| silver    | `#C9CFD8` | collars, bands, caps                                 |
+| blush     | `#EFC8C2` | fluid veins, Recovery Cream                          |
+| ink       | `#2A2226` | type, buttons                                        |
+| ink 2     | `#5E4F55` | secondary text                                       |
+| light ink | `#FBF1E2` | the Glow Concentrate label; type over a dark picture |
 
 Product tints (also the shader's `TINT[]`): Hydra Serum `#B9DCE0`, Gentle Cleanser `#DDE6EE`, Glow Concentrate `#E2B36A`, Daily Moisturizer `#EFE2CC`, Recovery Cream `#EFC2BC`.
 
@@ -73,7 +73,7 @@ Each package has its own form and material, not a recoloured copy:
 
 - Hydra Serum: clear glass dropper, engraved silver collar, nude bulb.
 - Gentle Cleanser: frosted glass, milky gel, brushed-aluminium foaming pump.
-- Glow Concentrate: slender amber glass, golden oil, ribbed gold collar, plum bulb, light ink label. Shown backlit and dark.
+- Glow Concentrate: slender amber glass, golden oil, ribbed gold collar, plum bulb, light ink label. Shown backlit, on warm amber light (the titles stay in dark ink).
 - Daily Moisturizer: double-wall opal jar, pearl lid, band label. Seen from above.
 - Recovery Cream: satin rosé tube standing on its silver cap, crimped end.
 
