@@ -61,7 +61,7 @@ prototypes/direction-preview/  the approved standalone prototype (reference for 
 ## Shader structure
 
 - `common.glsl`: uniforms, palette, the five tints (slot order), noise and fbm (octaves from the tier).
-- `surfaces.glsl`: `fluid()` (prototype), the matters as fields in the water (`milkF` plumes, `oilF` metaball lenses, `balmF` ribbon), `word()`, composed by `wallC()`. `studio.glsl` places them on a refracted plane under the water surface (`poolBody`), weighted by `mW`, with `clar` for the clarity of the water and `halo` for the tint around ritual products.
+- `surfaces.glsl`: `fluid()` (prototype), the matters as fields in the water (`causticF` light of clear water, `milkF` blooming cloud, `oilF` metaball lenses, `balmF` ribbon), each spreading from one source point with its weight (`spreadM`), `word()`, composed by `wallC()`. `studio.glsl` places them on a refracted plane under the water surface (`poolBody`), weighted by `mW`, with `clar` for the clarity of the water and `halo` for the tint around ritual products.
 - `objects.glsl`: SDFs of the five packages (dropper, pump bottle, amber ribbed bottle, jar, tube), bottle-local transforms, `marchAll()` with bounding spheres.
 - `studio.glsl`: softbox strips, milk pool (waves, rings, meniscus, contact shadows, reflections), label sampling, materials (glass, frosted, amber, opal, satin, silver, gold, pearl).
 - `main.glsl`: camera, wall, water intersection, bottle hit with noise dissolve, the falling serum drop; writes colour and surface info.
@@ -73,7 +73,7 @@ The type is a **screen-space layer**: it is composed over the wall and over the 
 
 The program is linked asynchronously (`KHR_parallel_shader_compile`): the page stays interactive while the driver compiles, and the first frame (and the opening) waits for it. Browsers without the extension block once, after the DOM has painted.
 
-`pickQuality()` chooses a tier from the device (save-data, memory, cores, screen): fbm octaves, march steps, pool reflections of the bottles only on `high`, and two resolutions: the **world** (high 1.5, medium 1, low 0.75 device pixels per CSS pixel) and the **screen** (`min(devicePixelRatio, 2)`, 1.5 on low). `AdaptiveScale` lowers the world first, then the screen (never below 1), when frames are slow, and raises them again when frames are fast. `?gl=tier:world[:screen]` forces a fixed profile (tests, packshots, low-power checks).
+`pickQuality()` chooses a tier from the device (save-data, memory, cores, screen): fbm octaves, march steps, pool reflections of the bottles only on `high`, and two resolutions: the **world** (high 1.15, medium 1, low 0.75 device pixels per CSS pixel) and the **screen** (`min(devicePixelRatio, 2)`, 1.5 on low). `AdaptiveScale` averages 45 frames: above 18 ms (under about 55 fps) it lowers the world first, then the screen (never below 1); under 11 ms it raises them again. The canvas is multisampled only on screens under 1.5 device pixels per CSS pixel. `?gl=tier:world[:screen]` forces a fixed profile (tests, packshots, low-power checks).
 
 ## Commerce
 
@@ -123,6 +123,6 @@ lab.html, src/lab/lab.ts          model comparison lab (development only)
 
 **Loading.** The layer is imported dynamically after the opening (not during it). The hero model loads first, then the others in sequence; each is compiled (`compileAsync`) before it appears, and appears with a noise dissolve (0.9 s; instant with reduced motion or `snap`). Models and textures are disposed with the layer.
 
-**Quality.** Transmission buffer at full resolution on the high tier, half otherwise. The models are drawn at screen resolution (with MSAA), their mirrored reflection at half resolution (off on the low tier).
+**Quality.** Transmission buffer at half resolution on every tier. The models are drawn at screen resolution (with MSAA), their mirrored reflection at a third of the resolution with a quarter-resolution transmission pass (off on the low tier). The raymarched reflection of packages in the pool is skipped when every visible package is a model.
 
 **Reflection pass.** Before the main frame, `renderReflection()` draws the visible models mirrored about the water plane (`y → 2·flY − y`, clipped above the surface) into a small transparent target; the composite bends it with the water normals.

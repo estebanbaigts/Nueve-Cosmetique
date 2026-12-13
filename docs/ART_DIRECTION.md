@@ -55,15 +55,15 @@ Calm by default: no permanent camera drift, no turning bottle, slow swells on th
 
 The sequence is one continuous body of water. Chapter numbers, counters and the progress rail were removed: the order is carried by the picture.
 
-| Scene      | Matter / light                                                                                               | Interface                                                    |
-| ---------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Opening    | the drop, the ripple, the wordmark setting on the water; the real Hydra Serum model stands in front of it    | signature, two calls to action, Hydra Serum line             |
-| Into water | the dropper sinks, the gaze turns down into the water                                                        | "Entrer / dans la matière", revealed by a slow mask          |
-| Matters    | the same water, varied: clear → milk plumes → golden oil lenses floating → a blush ribbon of balm            | one word on the water, one caption always in the same place  |
-| Reveal     | the serum rises out of the water; macro on the collar; backlight; a drop falls                               | beats in italics, then the commerce strip                    |
-| Collection | five packages on calm water, one mise en scène each                                                          | typographic menu, product info, arrows                       |
-| Ritual     | the chosen products stand on the water in order of use, each with a soft halo of its tint; removed ones sink | intention, an ordered list (name, price, remove), total, add |
-| Conclusion | the range rises from the water, the wordmark stands above it                                                 | signature, three exits                                       |
+| Scene      | Matter / light                                                                                                                                                                                          | Interface                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Opening    | the drop, the ripple, the wordmark setting on the water; the real Hydra Serum model stands in front of it                                                                                               | signature, two calls to action, Hydra Serum line             |
+| Into water | the dropper sinks, the gaze turns down into the water                                                                                                                                                   | "Entrer / dans la matière", revealed by a slow mask          |
+| Matters    | the same water, varied; each matter spreads from one point as you scroll: moving caustics → a milk cloud blooming and curling → golden oil lenses drifting and merging → a blush ribbon of balm coiling | one word on the water, one caption always in the same place  |
+| Reveal     | the serum rises out of the water; macro on the collar; backlight; a drop falls                                                                                                                          | beats in italics, then the commerce strip                    |
+| Collection | five packages on calm water, one mise en scène each                                                                                                                                                     | typographic menu, product info, arrows                       |
+| Ritual     | the chosen products stand on the water in order of use, each with a soft halo of its tint; removed ones sink                                                                                            | intention, an ordered list (name, price, remove), total, add |
+| Conclusion | the range rises from the water, the wordmark stands above it                                                                                                                                            | signature, three exits                                       |
 
 ### The ritual
 

@@ -63,26 +63,43 @@ vec3 poolBody(vec3 hp, vec3 rd, vec3 n) {
   float path = clamp(t * .3, 0., 1.);
   vec3 wat = mix(vec3(.88, .93, .93), vec3(.62, .73, .77), path);
   wat = mix(wat, wat * mix(vec3(1), bgT, .55), .6);
-  // soft light on the floor: low frequency, slow
-  wat += smoothstep(.5, .78, fbm(q * 1.3 + vec2(T * .02, -T * .015))) * .05 * (mW.x + .3);
-  float mk = milkF(q) * mW.y;
-  wat = mix(wat, vec3(.985, .975, .962), mk * .92);
-  float bm = balmF(q) * mW.w;
-  wat = mix(wat, vec3(.96, .85, .81) * (.94 + .08 * n.y), bm * .7);
+  // water: caustics on the floor, fading with distance (no shimmer far away)
+  // (under an oil drop the caustics are seen through its lens: magnified, bent)
+  vec2 og = vec2(0);
+  float of = mW.z > .002 ? oilF(hp.xz + tr.xz * .06, og) : 0.;
+  float lens = smoothstep(.95, 1.35, of) * mW.z;
+  if (mW.x + mW.y + mW.z + mW.w > .002) {
+    // a bounded, smooth shift: a soft magnifying lens, never fine lace
+    vec2 cq = q - og / (1. + length(og)) * .14 * lens;
+    float other = max(max(mW.y, mW.w), mW.z * .6);
+    wat += causticF(cq) * (.08 + .1 * mW.x) * (1. - path * .8) * (1. - .75 * other) * (1. + lens * .9);
+  }
+  float mk = mW.y > .002 ? milkF(q, mW.y) : 0.;
+  wat = mix(wat, vec3(.99, .98, .97), mk * .95);
+  if (mW.w > .002) {
+    // the ribbon has body: a sheen from its slope
+    float bw = fbm(q * .9 + T * .03);
+    float bs = spreadM(q, mW.w, 5.3);
+    float bm = balmF(q, bw) * bs;
+    float bx = balmF(q + vec2(.03, 0), bw) * bs - bm;
+    float bz = balmF(q + vec2(0, .03), bw) * bs - bm;
+    float sh = clamp(.5 + (bx - bz) * 2.2, 0., 1.);
+    vec3 bc = mix(vec3(.9, .72, .68), vec3(1., .9, .86), sh);
+    wat = mix(wat, bc, bm * .88);
+  }
   if (mW.z > .002) {
-    // oil floats: thin golden lenses that tint and magnify what lies beneath,
-    // with a fine meniscus and one soft highlight; never an opaque disc
-    vec2 g;
-    float f = oilF(hp.xz + tr.xz * .06, g);
-    float om = smoothstep(.95, 1.35, f) * mW.z;
+    // oil floats: golden lenses that tint and magnify what lies beneath, a
+    // bright meniscus at the edge and one soft highlight; never an opaque disc
+    float f = of;
+    vec2 g = og;
+    float om = lens;
     vec3 dn = normalize(vec3(-g.x * .012, 1., -g.y * .012));
-    vec3 under = mix(vec3(.88, .93, .93), vec3(.7, .78, .8), path) * mix(vec3(1), bgT, .3);
-    vec3 oc = under * mix(vec3(1., .9, .66), vec3(1.02, .95, .8), smoothstep(1.2, 3., f));
-    oc *= .94 + .08 * dn.y;
-    oc += pow(max(dot(reflect(rd, dn), normalize(vec3(-.3, .8, .5))), 0.), 60.) * .22;
-    float rim = smoothstep(.9, 1., f) * (1. - smoothstep(1., 1.18, f));
-    wat = mix(wat, oc, om * .85);
-    wat *= 1. - rim * .06 * mW.z;
+    vec3 tint = mix(vec3(1., .8, .45), vec3(1.04, .93, .72), smoothstep(1.2, 3., f));
+    vec3 oc = wat * tint * (.96 + .08 * dn.y);
+    oc += pow(max(dot(reflect(rd, dn), normalize(vec3(-.3, .8, .5))), 0.), 40.) * .4;
+    float rim = smoothstep(.92, 1.02, f) * (1. - smoothstep(1.02, 1.25, f));
+    wat = mix(wat, oc, om * .92);
+    wat += rim * mW.z * vec3(.12, .1, .06);
     OILM = om;
   }
   return mix(milk, wat, clar);
@@ -231,9 +248,13 @@ vec3 poolFull(vec3 hp, vec3 rd, vec2 fc) {
   vec3 c = poolSimple(hp, rd, n);
   float pf = PFRES;
 #if REFLECT
+  // only the raymarched packages are reflected here (the models have their own
+  // mirrored pass): nothing to march when every visible package is a model
+  bool any = false;
+  for (int i = 0; i < NB; i++) any = any || (bR[i].y > .003 && bHide[i] < .5);
   vec3 rr = reflect(rd, n);
-  int hj;
-  float t = marchAll(hp + n * .003, rr, 6., hj);
+  int hj = -1;
+  float t = any ? marchAll(hp + n * .003, rr, 6., hj) : 0.;
   if (hj >= 0) {
     vec3 w = hp + rr * t;
     c = mix(c, shade(hj, w, rr, nrmI(w, hj), fc), (.3 + .7 * pf) * .7 * bR[hj].y * exp(-t * .6));

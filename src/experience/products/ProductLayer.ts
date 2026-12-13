@@ -92,8 +92,9 @@ export class ProductLayer {
     r.toneMappingExposure = 1;
     r.localClippingEnabled = true;
     r.setPixelRatio(1);
-    // The transmission pass is the costliest part: half resolution below the high tier.
-    r.transmissionResolutionScale = options.tier === 'high' ? 1 : 0.5;
+    // The transmission pass is the costliest part, and what it shows through the
+    // glass is softened anyway: half resolution on every tier.
+    r.transmissionResolutionScale = 0.5;
     this.backdrop = new WebGLRenderTarget(1, 1, {
       colorSpace: SRGBColorSpace,
       depthBuffer: false,
@@ -219,7 +220,8 @@ export class ProductLayer {
     const r = this.three;
     r.setSize(width, height, false);
     this.backdrop.setSize(width, height);
-    this.mirror?.setSize(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)));
+    // a third of the screen: the reflection is bent and softened by the water
+    this.mirror?.setSize(Math.max(1, Math.round(width / 3)), Math.max(1, Math.round(height / 3)));
     this.world.resolution.value.set(width, height);
     // make three allocate the target, then hand its framebuffer to the shader pass
     r.setRenderTarget(this.backdrop);
@@ -284,7 +286,10 @@ export class ProductLayer {
     this.floor.constant = st.flY;
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(target);
+    const scale = r.transmissionResolutionScale;
+    r.transmissionResolutionScale = 0.25;
     r.render(this.scene, this.camera);
+    r.transmissionResolutionScale = scale;
     r.setRenderTarget(null);
     r.setClearColor(0x000000, 1);
     this.floor.normal.set(0, 1, 0);

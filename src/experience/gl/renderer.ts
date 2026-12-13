@@ -257,7 +257,8 @@ export class Renderer {
     const gl = canvas.getContext('webgl2', {
       // multisampling of the canvas: the edges of the product models (the full-screen
       // passes are single triangles and cost nothing more)
-      antialias: true,
+      // MSAA only where pixels are large: on a dense screen it costs more than it shows
+      antialias: (window.devicePixelRatio || 1) < 1.5,
       alpha: false,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: preserve,

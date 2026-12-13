@@ -24,19 +24,21 @@ export function Finale() {
         </h2>
         {glOk === false ? <Wordmark className="wm-fallback small" /> : null}
         <div className="finale-copy">
-          <p className="d i finale-sig" aria-hidden="true">
-            {t.meta.signature}
-          </p>
-          <div className="row finale-cta">
-            <Link className="btn" to={href('/shop')}>
-              {t.finale.shop}
-            </Link>
-            <a className="btn line" href="#rituel">
-              {t.finale.ritual}
-            </a>
-            <button type="button" className="textlink" onClick={() => cart.setOpen(true)}>
-              {t.finale.cart}
-            </button>
+          <div className="finale-foot">
+            <p className="d i finale-sig" aria-hidden="true">
+              {t.meta.signature}
+            </p>
+            <div className="row finale-cta">
+              <Link className="btn" to={href('/shop')}>
+                {t.finale.shop}
+              </Link>
+              <a className="btn line" href="#rituel">
+                {t.finale.ritual}
+              </a>
+              <button type="button" className="textlink" onClick={() => cart.setOpen(true)}>
+                {t.finale.cart}
+              </button>
+            </div>
           </div>
         </div>
       </div>

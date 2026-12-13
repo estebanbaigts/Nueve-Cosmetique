@@ -65,7 +65,9 @@ export class TypeLayer {
     x.font = `${DISPLAY_WEIGHT} ${s}px ${WORDMARK_FONT}`;
     const ws = letters.map((c) => x.measureText(c).width);
     const total = ws.reduce((a, b) => a + b, 0) + sp * s * 3;
-    const by = h * (yFrac ?? (mobile ? 0.3 : 0.47)) + s * 0.36;
+    let by = h * (yFrac ?? (mobile ? 0.3 : 0.47)) + s * 0.36;
+    // a placed wordmark (the conclusion) keeps its accent clear of the header on short screens
+    if (yFrac !== undefined) by = Math.max(by, s * 1.02 + h * 0.13);
     // NUVE has no descender: the letters stand on their baseline, with a hair of air
     this.line = (by + s * 0.035) / h;
     const r = s * 0.05;

@@ -8,9 +8,10 @@
 
 ## Rendering
 
-- The world (water, matters, raymarched glass) is one fragment shader rendered at an adaptive resolution (1.5 device pixels per CSS pixel on the high tier, down to 0.5 on the low tier), then composed at screen resolution. On weak GPUs the water and the matters can look soft; the type and the models stay sharp. If even the screen-resolution composition is too slow, the adaptive scale lowers it too (never below 1 CSS pixel unless forced).
+- The world (water, matters, raymarched glass) is one fragment shader rendered at an adaptive resolution (1.15 device pixels per CSS pixel on the high tier, down to 0.5 on the low tier), then composed at screen resolution. On weak GPUs the water and the matters can look soft; the type and the models stay sharp. If even the screen-resolution composition is too slow, the adaptive scale lowers it too (never below 1 CSS pixel unless forced).
 - The title reflection assumes a flat surface for its geometry and a gentle bend from the water normals: it is a credible approximation, not a ray-traced reflection. Very large ripples (the opening drop) bend it less than they would bend a real reflection.
-- The reflection of the models is drawn at half resolution and is off on the low tier.
+- The reflection of the models is drawn at a third of the resolution and is off on the low tier.
+- Frame cost was compared in software rendering only: the December 2026 lightening (world resolution, adaptive budget of 18 ms, half-resolution transmission, cheaper reflections, no MSAA on dense screens) cut the cost of a frame by 20–28 % per scene there. The gain on a real GPU was not measured.
 - The products are real models, but from free CC BY sources (see `docs/ASSET_RESEARCH.md`): no threads, no exact volumes, and the knurled collars and pump ribs are a normal-map effect in the material, not geometry. Exact product design would need custom modelling.
 - Liquids inside glass are faked: they sample the world picture behind the bottle, not the glass in front of them, so a liquid seen through two layers of glass does not show the second refraction.
 - When the product layer is off (`?models=off`, load failure, no WebGL2), the older raymarched packages are drawn instead; they are approximations (simple SDF unions).

@@ -39,7 +39,7 @@ export function pickQuality(width: number, height: number, nav: NavigatorHints):
   if (nav.connection?.saveData || memory <= 2 || cores <= 2)
     return { tier: 'low', world: 0.75, minWorld: 0.5, maxDpr: 1.5 };
   if (small) return { tier: 'medium', world: 1, minWorld: 0.6, maxDpr: 2 };
-  return { tier: 'high', world: 1.5, minWorld: 0.6, maxDpr: 2 };
+  return { tier: 'high', world: 1.15, minWorld: 0.6, maxDpr: 2 };
 }
 
 /** Resolution of the two layers, in device pixels per CSS pixel. */
@@ -63,7 +63,8 @@ export class AdaptiveScale {
   private readonly budget: number;
   /** Device pixel ratio of the screen (updated on resize: zoom, moving windows). */
   dpr: number;
-  constructor(profile: QualityProfile, dpr: number, budget = 0.03) {
+  // budget: an average frame above 18 ms (under ~55 fps) lowers the resolution
+  constructor(profile: QualityProfile, dpr: number, budget = 0.018) {
     this.profile = profile;
     this.dpr = dpr;
     this.budget = budget;
@@ -84,7 +85,7 @@ export class AdaptiveScale {
     if (this.profile.fixed) return false;
     this.acc += dt;
     this.frames += 1;
-    if (this.frames < 90) return false;
+    if (this.frames < 45) return false;
     const avg = this.acc / this.frames;
     this.acc = 0;
     this.frames = 0;
@@ -93,7 +94,7 @@ export class AdaptiveScale {
       if (before.world > this.profile.minWorld + 1e-3)
         this.worldK = Math.max(0.1, this.worldK - 0.12);
       else this.screenK = Math.max(0.5, this.screenK - 0.15);
-    } else if (avg < this.budget * 0.55) {
+    } else if (avg < this.budget * 0.6) {
       if (this.screenK < 1) this.screenK = Math.min(1, this.screenK + 0.15);
       else this.worldK = Math.min(1, this.worldK + 0.06);
     }

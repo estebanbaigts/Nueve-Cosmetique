@@ -35,23 +35,45 @@ vec3 fluid(vec2 p) {
 // One body of water carries every texture: they differ by viscosity, tint and
 // light, never by a hard edge.
 
-// Milk (Gentle Cleanser): a slow plume dispersing below the surface.
-float milkF(vec2 q) {
-  float t = T * .02;
-  vec2 w = vec2(fbm(q * .7 + vec2(t, 0)), fbm(q * .7 + vec2(3.1, -t)));
-  float m = fbm(q * .65 + 2.4 * w + vec2(-t, t * .5));
-  return smoothstep(.44, .8, m);
+// Each matter arrives from one point of the pool and spreads through the water
+// as its weight rises (scroll): the change of matter is seen happening.
+const vec2 MSRC = vec2(.15, -1.25);
+float spreadM(vec2 q, float w, float seed) {
+  float d = length(q - MSRC) + (fbm(q * 1.4 + seed) - .5) * 1.1;
+  return smoothstep(0., .45, w * 4.2 - d);
+}
+
+// Water (Hydra Serum): moving caustics on the floor, the light the surface focuses.
+float causticF(vec2 q) {
+  float a = fbm(q * 1.7 + vec2(T * .11, T * .07));
+  float b = fbm(q * 2.1 + vec2(-T * .09, T * .12) + 3.7);
+  float l = 1. - clamp(abs(a - b) * 4.5, 0., 1.);
+  return l * l * l * l;
+}
+
+// Milk (Gentle Cleanser): a cloud blooming from where it was poured, curling
+// and thinning out in slow visible swirls.
+float milkF(vec2 q, float w) {
+  float t = T * .07;
+  vec2 r = q - MSRC;
+  float ang = .55 * exp(-dot(r, r) * .35) * sin(t * .8);
+  q = MSRC + mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * r;
+  vec2 v = vec2(fbm(q * .8 + vec2(t, 0)), fbm(q * .8 + vec2(3.1, -t)));
+  float m = fbm(q * .7 + 2.8 * v + vec2(-t, t * .6));
+  return smoothstep(.36, .74, m) * spreadM(q, w, 1.7);
 }
 
 // Oil (Glow Concentrate): golden drops floating just under the surface; they
-// drift and merge very slowly (metaballs). g = gradient of the field.
+// drift and merge (metaballs), visibly. g = gradient of the field.
 float oilF(vec2 q, out vec2 g) {
-  float t = T * .05, f = 0.;
+  float t = T * .14, f = 0.;
   g = vec2(0);
   for (int i = 0; i < 6; i++) {
     float fi = float(i);
-    vec2 c = vec2(sin(t * .7 + fi * 2.1) * 1.3, -.8 + cos(t * .53 + fi * 1.3) * .9) + vec2(sin(fi * 4.7), cos(fi * 3.3)) * .25;
-    float r = .1 + .08 * h21(vec2(fi, 2.));
+    vec2 c = vec2(sin(t * .7 + fi * 2.1) * 1.3, -.9 + cos(t * .53 + fi * 1.3) * .95) + vec2(sin(fi * 4.7), cos(fi * 3.3)) * .25;
+    float r = .17 + .11 * h21(vec2(fi, 2.));
+    // drops arrive one after the other as the oil is poured
+    r *= smoothstep(fi * .13, fi * .13 + .25, mW.z);
     vec2 d = q - c;
     float k = dot(d, d) + 1e-4, v = r * r / k;
     f += v;
@@ -60,12 +82,13 @@ float oilF(vec2 q, out vec2 g) {
   return f;
 }
 
-// Balm (Recovery Cream): a blush ribbon folding in the water, like cream poured in.
-float balmF(vec2 q) {
-  vec2 d = q - vec2(.25, -.9);
+// Balm (Recovery Cream): a blush ribbon poured in, coiling and folding slowly.
+// (the ribbon alone; the spread mask is applied once by the caller)
+float balmF(vec2 q, float warp) {
+  vec2 d = q - MSRC;
   float r = length(d), a = atan(d.y, d.x);
-  float h = sin(a * 2. + r * 3.2 - T * .035 + fbm(q * .9 + T * .008) * 2.4);
-  return smoothstep(.25, .95, h) * smoothstep(2.8, .4, r);
+  float h = sin(a * 2. + r * 3.4 - T * .16 + warp * 2.6);
+  return smoothstep(.2, .9, h) * smoothstep(3.2, .3, r);
 }
 
 // Type layer: mixing toward the blurred channel and thresholding melts the
