@@ -1,18 +1,18 @@
 # Architecture
 
-NUVÉ is a single-page React application. The world (matter, pool, strata, type) comes from **one full-screen WebGL2 fragment shader**; the five products are **real 3D models** drawn over it by a three.js layer that shares the same WebGL2 context. The DOM on top holds only typography, links, buttons and forms.
+NUVÉ is a single-page React application. The world (water, matters, raymarched glass) comes from **one full-screen WebGL2 fragment shader**, composed with the type at screen resolution by a second pass; the five products are **real 3D models** drawn over it by a three.js layer that shares the same WebGL2 context. The DOM on top holds only typography, links, buttons and forms.
 
 ## Stack
 
-| Layer     | Choice                                                                    |
-| --------- | ------------------------------------------------------------------------- |
-| UI        | React 19.3, React Router 8 (lazy routes), TypeScript 5.9 strict           |
-| Build     | Vite 8; `VITE_BASE` sets the sub-path for GitHub Pages                    |
-| Rendering | Raw WebGL2 shader for the world; three.js 0.187 for the product models    |
-| Models    | glTF binary, Meshopt-compressed (`scripts/build-product-models.mjs`)      |
-| Fonts     | Fraunces (variable, SOFT/WONK/opsz axes) and Instrument Sans, self-hosted |
-| Tests     | Vitest + Testing Library (unit), Playwright + axe-core (end-to-end)       |
-| Hosting   | GitHub Pages, built and deployed by `.github/workflows/pages.yml`         |
+| Layer     | Choice                                                                 |
+| --------- | ---------------------------------------------------------------------- |
+| UI        | React 19.3, React Router 8 (lazy routes), TypeScript 5.9 strict        |
+| Build     | Vite 8; `VITE_BASE` sets the sub-path for GitHub Pages                 |
+| Rendering | Raw WebGL2 shader for the world; three.js 0.187 for the product models |
+| Models    | glTF binary, Meshopt-compressed (`scripts/build-product-models.mjs`)   |
+| Fonts     | Instrument Serif (Regular, Italic) and Instrument Sans, self-hosted    |
+| Tests     | Vitest + Testing Library (unit), Playwright + axe-core (end-to-end)    |
+| Hosting   | GitHub Pages, built and deployed by `.github/workflows/pages.yml`      |
 
 No GSAP or smooth-scroll library. three.js is used only for the product models (see _Product layer_ below), loaded after the opening in its own chunk. The opening already existed as a hand-written shader; porting it into a scene graph would have changed its look. Signed-distance raymarching renders the five packages, the liquid floor and the refraction in the same pass as the fluid, so glass refracts the type and the matter behind it at no extra cost. Animation is scroll-driven and damped in TypeScript (about 200 lines), which is less than a tween library would add.
 
@@ -27,7 +27,7 @@ src/
     stage/stage.ts  StageState (all shader inputs), damping, easing helpers
     scenes/scenes.ts every scene as a pure function of scroll progress
     gl/renderer.ts  program, uniforms, textures; gl/quality.ts tiers + adaptive scale
-    gl/shaders/     common, surfaces (fluid, matters, strata, type), objects (SDF packages),
+    gl/shaders/     common, surfaces (fluid, matters), objects (SDF packages), composite (full-resolution pass),
                     studio (pool, lights, labels, materials), main (composition)
     type/typeLayer.ts canvas 2D type layer and the label atlas
   sections/       home sections: Opening, Matter, Reveal, Collection, Ritual, Finale
@@ -48,10 +48,10 @@ prototypes/direction-preview/  the approved standalone prototype (reference for 
 
 1. **Scenes register.** A section calls `useScene(ref, sceneFn)`. Pages register a _page scene_ (`page = true`) used when no section is under the middle of the viewport.
 2. **The engine picks a scene.** Each frame it finds the registered element under the middle of the viewport and computes its progress `pr` (0 → 1 while its sticky stage is pinned): `-top / (height - innerHeight)`.
-3. **The scene writes a target.** `sceneFn(target, ctx)` fills a fresh `StageState` (camera, bottles, matter, strata, lights, type) and returns the text the type layer should show.
+3. **The scene writes a target.** `sceneFn(target, ctx)` fills a fresh `StageState` (camera, bottles, matter weights, water clarity, lights, type, reflection) and returns the text the type layer should show.
 4. **Damping.** The current state moves toward the target with `1 - exp(-dt·5)`. A few keys snap (impact ripples, the falling drop, the curtain). With reduced motion, or the `snap` test flag, the target is applied at once.
-5. **Type layer.** When the requested text changes, the letters melt out (0.45 s), the canvas is redrawn, and they solidify (0.7 s). The canvas holds the sharp text in R and a blurred copy in G; the shader blends and thresholds them to melt the letters and derives the lacquer relief from the gradient.
-6. **Render.** `Renderer.render()` uploads the uniforms and draws one triangle.
+5. **Type layer.** When the requested text changes, the letters melt out (0.55 s), the canvas is redrawn at screen resolution, and they solidify (0.9 s). The canvas holds the sharp text in R and a blurred copy in G (mipmapped); at rest the composite uses the canvas coverage directly (its antialiasing), and only while melting does it threshold the blend. `TypeLayer.line` gives the water line under the glyphs for the reflection.
+6. **Render.** Two passes. The world pass draws into an offscreen target at the world resolution with two outputs: the colour (mipmapped, for the depth of field) and a surface buffer (water normal or backdrop flow, reflectivity of the water, visibility of the type). The composite pass (`composite.glsl`) runs at screen resolution: it scales the world up, lays the title reflection in the water (mirrored view ray → plane of the letters → screen, bent by the normals, faded with depth), lays the mirrored models, draws the sharp letters and a static grain.
 7. **Tone.** If the scene asks for light type (dark picture: oil, backlit amber), the engine adds `tone-dark` to `<html>` and the DOM chrome switches to light ink.
 
 ## The opening is preserved
@@ -61,10 +61,11 @@ prototypes/direction-preview/  the approved standalone prototype (reference for 
 ## Shader structure
 
 - `common.glsl`: uniforms, palette, the five tints (slot order), noise and fbm (octaves from the tier).
-- `surfaces.glsl`: `fluid()` (prototype), `converge()` (finale swirl), the four matters (`mWater`, `mMilk`, `mOil` metaballs, `mCream` relief), `matter()` (the next consistency rises with a meniscus), `strata()` (ritual), `word()`, `sheet()` (curtain), composed by `wallC()`.
+- `surfaces.glsl`: `fluid()` (prototype), the matters as fields in the water (`milkF` plumes, `oilF` metaball lenses, `balmF` ribbon), `word()`, composed by `wallC()`. `studio.glsl` places them on a refracted plane under the water surface (`poolBody`), weighted by `mW`, with `clar` for the clarity of the water and `halo` for the tint around ritual products.
 - `objects.glsl`: SDFs of the five packages (dropper, pump bottle, amber ribbed bottle, jar, tube), bottle-local transforms, `marchAll()` with bounding spheres.
 - `studio.glsl`: softbox strips, milk pool (waves, rings, meniscus, contact shadows, reflections), label sampling, materials (glass, frosted, amber, opal, satin, silver, gold, pearl).
-- `main.glsl`: camera, wall, floor intersection, bottle hit with noise dissolve, the falling serum drop, curtain, grain.
+- `main.glsl`: camera, wall, water intersection, bottle hit with noise dissolve, the falling serum drop; writes colour and surface info.
+- `composite.glsl`: the full-resolution composition described above.
 
 The type is a **screen-space layer**: it is composed over the wall and over the pool, but excluded from the pool reflection (otherwise the waves tear the letters).
 
@@ -72,7 +73,7 @@ The type is a **screen-space layer**: it is composed over the wall and over the 
 
 The program is linked asynchronously (`KHR_parallel_shader_compile`): the page stays interactive while the driver compiles, and the first frame (and the opening) waits for it. Browsers without the extension block once, after the DOM has painted.
 
-`pickQuality()` chooses a tier from the device (save-data, memory, cores, screen): fbm octaves, march steps, and pool reflections of the bottles only on `high`. `AdaptiveScale` lowers the render scale by 0.15 when the average frame time over 90 frames exceeds 30 ms. `?gl=tier:scale` forces both (used by the tests and the packshot script, where Chromium renders in software).
+`pickQuality()` chooses a tier from the device (save-data, memory, cores, screen): fbm octaves, march steps, pool reflections of the bottles only on `high`, and two resolutions: the **world** (high 1.5, medium 1, low 0.75 device pixels per CSS pixel) and the **screen** (`min(devicePixelRatio, 2)`, 1.5 on low). `AdaptiveScale` lowers the world first, then the screen (never below 1), when frames are slow, and raises them again when frames are fast. `?gl=tier:world[:screen]` forces a fixed profile (tests, packshots, low-power checks).
 
 ## Commerce
 
@@ -122,4 +123,6 @@ lab.html, src/lab/lab.ts          model comparison lab (development only)
 
 **Loading.** The layer is imported dynamically after the opening (not during it). The hero model loads first, then the others in sequence; each is compiled (`compileAsync`) before it appears, and appears with a noise dissolve (0.9 s; instant with reduced motion or `snap`). Models and textures are disposed with the layer.
 
-**Quality.** Transmission buffer at full resolution on the high tier, half otherwise. The adaptive render scale applies to both renderers.
+**Quality.** Transmission buffer at full resolution on the high tier, half otherwise. The models are drawn at screen resolution (with MSAA), their mirrored reflection at half resolution (off on the low tier).
+
+**Reflection pass.** Before the main frame, `renderReflection()` draws the visible models mirrored about the water plane (`y → 2·flY − y`, clipped above the surface) into a small transparent target; the composite bends it with the water normals.

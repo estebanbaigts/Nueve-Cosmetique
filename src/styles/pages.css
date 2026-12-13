@@ -399,6 +399,11 @@
     height: 62svh;
     bottom: auto;
   }
+  .orbit-hint {
+    right: auto;
+    left: var(--pad);
+    bottom: 8px;
+  }
   .product-info {
     width: auto;
     padding: 62svh var(--pad) 40px;

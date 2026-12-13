@@ -8,7 +8,12 @@ import { useProgress } from '../hooks/useProgress';
 import { useI18n } from '../i18n/context';
 
 const serum = getProduct('serum');
-const BEAT_STARTS = [0.06, REVEAL_BEATS.macro - 0.12, REVEAL_BEATS.light - 0.1, REVEAL_BEATS.drop - 0.1];
+const BEAT_STARTS = [
+  0.06,
+  REVEAL_BEATS.macro - 0.12,
+  REVEAL_BEATS.light - 0.1,
+  REVEAL_BEATS.drop - 0.1,
+];
 
 function beatOf(s: number): number {
   let b = -1;

@@ -129,8 +129,9 @@ describe('ritual', () => {
     for (const n of [1, 2, 3, 4])
       for (const mobile of [false, true]) {
         const l = ritualLayout(n, mobile);
+        // a package is about 0.5 units wide at scale 1: keep at least half a width between two
         for (let i = 1; i < l.length; i++)
-          expect((l[i]?.x ?? 0) - (l[i - 1]?.x ?? 0)).toBeGreaterThan(0.35);
+          expect((l[i]?.x ?? 0) - (l[i - 1]?.x ?? 0)).toBeGreaterThan(0.75 * (l[i]?.s ?? 1));
       }
   });
   it('has one slot per product', () => {

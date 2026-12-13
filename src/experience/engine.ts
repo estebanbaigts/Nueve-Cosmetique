@@ -268,7 +268,12 @@ export class Engine {
     const px = (css: number, k: number) => Math.max(1, Math.round(css * k));
     const w = px(window.innerWidth, res.screen);
     const h = px(window.innerHeight, res.screen);
-    this.renderer.setSize(w, h, px(window.innerWidth, res.world), px(window.innerHeight, res.world));
+    this.renderer.setSize(
+      w,
+      h,
+      px(window.innerWidth, res.world),
+      px(window.innerHeight, res.world),
+    );
     this.products?.setSize(w, h);
     this.type.resize(w, h);
     this.redrawType(this.shownSpec);

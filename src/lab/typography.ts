@@ -25,7 +25,8 @@ const PAIRINGS: Pairing[] = [
     name: 'Actuel — Fraunces 300 (SOFT 100) + Instrument Sans 92 %',
     display: "'Fraunces Variable', serif",
     italic: "'Fraunces Variable', serif",
-    displayCss: "font-weight:300;font-variation-settings:'SOFT' 100,'WONK' 0;letter-spacing:-0.02em;",
+    displayCss:
+      "font-weight:300;font-variation-settings:'SOFT' 100,'WONK' 0;letter-spacing:-0.02em;",
     stretch: '92%',
   },
   {
@@ -39,8 +40,18 @@ const PAIRINGS: Pairing[] = [
 
 const BACKGROUNDS = [
   { name: 'lait', bg: '#F7F3EE', ink: '#2A2226', ink2: '#5E4F55' },
-  { name: 'eau nacrée', bg: 'linear-gradient(180deg,#E9EEF0,#D3E2E4)', ink: '#2A2226', ink2: '#4E5A5E' },
-  { name: 'ambre (scène sombre)', bg: 'linear-gradient(180deg,#3A1E0E,#6B3A14)', ink: '#FBF1E2', ink2: 'rgba(251,241,226,.75)' },
+  {
+    name: 'eau nacrée',
+    bg: 'linear-gradient(180deg,#E9EEF0,#D3E2E4)',
+    ink: '#2A2226',
+    ink2: '#4E5A5E',
+  },
+  {
+    name: 'ambre (scène sombre)',
+    bg: 'linear-gradient(180deg,#3A1E0E,#6B3A14)',
+    ink: '#FBF1E2',
+    ink2: 'rgba(251,241,226,.75)',
+  },
 ];
 
 const SANS = "'Instrument Sans Variable', 'Instrument Sans', sans-serif";

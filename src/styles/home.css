@@ -608,10 +608,9 @@
   .ritual-panel .demo-note {
     display: none;
   }
+  /* decorative (the signature is in the section's heading): no room beside the range */
   .finale-sig {
-    bottom: 150px;
-    text-align: center;
-    line-height: 1.1;
+    display: none;
   }
   .finale-cta {
     justify-content: center;

@@ -165,7 +165,10 @@ class Program {
       throw new Error(`Program link failed: ${gl.getProgramInfoLog(this.program) ?? ''}`);
     }
     for (const name of names) {
-      this.loc.set(name, gl.getUniformLocation(this.program, ARRAYS.has(name) ? `${name}[0]` : name));
+      this.loc.set(
+        name,
+        gl.getUniformLocation(this.program, ARRAYS.has(name) ? `${name}[0]` : name),
+      );
     }
   }
   u(name: string): WebGLUniformLocation | null {

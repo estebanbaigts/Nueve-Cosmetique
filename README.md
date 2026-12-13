@@ -10,15 +10,15 @@ NUVÉ is a fictional skincare brand and a demo storefront, built as a liquid, sc
 
 ## The experience
 
-| #   | Scene       | What happens                                                                           |
-| --- | ----------- | -------------------------------------------------------------------------------------- |
-| 00  | Opening     | A drop falls into pearly milk, the wordmark melts into place, a glass dropper appears. |
-| 01  | Dive        | Scroll takes the camera into the serum.                                                |
-| 02  | Matter      | Water, milk, oil, balm: four materials that react to the cursor.                       |
-| 03  | Reveal      | Hydra Serum rises from the milk; the camera studies it; price and button stay visible. |
-| 04  | Collection  | Five distinct packages on a milk pool, each with its own light.                        |
-| 05  | Ritual      | Choose an intention; products settle as liquid strata; add the routine in one click.   |
-| 06  | Final touch | The tints converge, the bottles rise, NUVÉ returns.                                    |
+| Scene      | What happens                                                                                       |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| Opening    | A drop falls, the wordmark sets on the water and reflects in it; the Hydra Serum stands before it. |
+| Into water | The dropper sinks and the gaze turns down into the water.                                          |
+| Matters    | The same water, varied: clear, milky, golden oil, a ribbon of balm; it answers the cursor.         |
+| Reveal     | Hydra Serum rises from the water; the camera studies it; price and button follow.                  |
+| Collection | Five distinct packages on calm water, each with its own light.                                     |
+| Ritual     | Choose an intention; the products stand on the water in order of use; add the routine at once.     |
+| Conclusion | The range rises from the water, NUVÉ returns above it.                                             |
 
 Plus a shop (filters, search, sort, URL state), product pages with a turnable 3D bottle, a persistent bag, and a demo checkout. French and English.
 
@@ -40,7 +40,7 @@ node scripts/render-packshots.mjs            # all 15
 node scripts/render-packshots.mjs glow-      # one product
 ```
 
-URL flags for testing: `?gl=low:0.5` forces a quality tier and a render scale; `&snap` disables damping so each scene shows its target state.
+URL flags for testing: `?gl=low:0.5` forces a quality tier and the world resolution (`?gl=low:0.5:1` also the screen resolution); `&snap` disables damping so each scene shows its target state.
 
 ## Documentation
 
@@ -53,8 +53,6 @@ URL flags for testing: `?gl=low:0.5` forces a quality tier and a render scale; `
 
 ## Credits
 
-Typefaces: Fraunces (Undercase Type, SIL OFL) and Instrument Sans (Instrument, SIL OFL), self-hosted through Fontsource. No photography.
+Typefaces: Instrument Serif and Instrument Sans (Instrument, SIL OFL), self-hosted through Fontsource. No photography.
 
 Product models (CC BY 4.0, modified): Beauty Oil Bottle by Melina.Thadea, Pump Bottle by nurhadimli, Bottle with dropper by 1catalogue, Cosmetic Jar by obb404, Beauty Cream Tube by zainzafar, all from Sketchfab. Details and links: [public/models/LICENSES.md](public/models/LICENSES.md).
-
-Display face: Aalto Display (iFrame Type, commercial licence) when a licensed file is supplied at `public/fonts/aalto-display.woff2`; it is not distributed with this repository.

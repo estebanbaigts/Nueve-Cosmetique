@@ -90,7 +90,8 @@ export class AdaptiveScale {
     this.frames = 0;
     const before = this.resolution();
     if (avg > this.budget) {
-      if (before.world > this.profile.minWorld + 1e-3) this.worldK = Math.max(0.1, this.worldK - 0.12);
+      if (before.world > this.profile.minWorld + 1e-3)
+        this.worldK = Math.max(0.1, this.worldK - 0.12);
       else this.screenK = Math.max(0.5, this.screenK - 0.15);
     } else if (avg < this.budget * 0.55) {
       if (this.screenK < 1) this.screenK = Math.min(1, this.screenK + 0.15);

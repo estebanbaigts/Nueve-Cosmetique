@@ -12,7 +12,7 @@ The five packages of the range are real 3D models (glTF binary, CC BY 4.0), prep
 | 3    | Daily Moisturizer | `public/models/moisturizer.glb` | Cosmetic Jar (obb404)             | 37.6k | 220 KB | double-wall opal glass · pearl lid · band label (cream mesh hidden: the jar is closed)                                |
 | 4    | Recovery Cream    | `public/models/recovery.glb`    | Beauty Cream Tube (zainzafar)     | 35k   | 185 KB | satin rosé tube and crimp · silver cap · label printed on the body                                                    |
 
-Total: about 1.1 MB for the five, Meshopt-compressed. They load after the opening, hero first.
+Total: about 1.1 MB for the five, Meshopt-compressed. The Hydra Serum model loads when the opening starts (the opening waits for it, at most 4 s), the others after it, one at a time.
 
 ## Pipeline
 
@@ -38,7 +38,7 @@ Materials of the source files are discarded: every role gets a material from `sr
 
 ## Labels
 
-Drawn on a canvas at load (wordmark, hairline, product name in Fraunces italic, kind in small caps, volume), projected with `DecalGeometry`. The ink is also used as an emissive map so it stays legible behind glass. No barcode, no claims, no invented certifications.
+Drawn on a canvas at load (wordmark, hairline, product name in Instrument Serif, kind, volume), projected with `DecalGeometry`. The ink is also used as an emissive map so it stays legible behind glass. No barcode, no claims, no invented certifications.
 
 ## Adding or replacing a product
 

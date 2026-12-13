@@ -112,7 +112,13 @@ export const opening: SceneFn = (st, c) => {
   st.glb = 1;
   st.tilt = 1 - sink;
   st.bub = 0.15;
-  setCamera(st, keyframes(gaze, [[0, heroCam], [1, [...(m ? MATTER_CAM_MOBILE : MATTER_CAM)]]]));
+  setCamera(
+    st,
+    keyframes(gaze, [
+      [0, heroCam],
+      [1, [...(m ? MATTER_CAM_MOBILE : MATTER_CAM)]],
+    ]),
+  );
   st.flA = 1;
   st.flY = mix(heroFloor, FLOOR_Y, gaze);
   st.clar = seg(c.pr, 0.3, 0.9);
@@ -328,11 +334,11 @@ export function collection(get: () => { slot: number; changedAt: number }): Scen
  * routine sinks back, one put back rises again.
  */
 export function ritualLayout(n: number, mobile: boolean): { x: number; s: number }[] {
-  const gap = mobile ? (n > 3 ? 0.42 : 0.5) : n > 3 ? 0.56 : 0.66;
+  const gap = mobile ? (n > 3 ? 0.27 : 0.33) : n > 3 ? 0.56 : 0.66;
   const cx = mobile ? 0 : 0.95;
   return Array.from({ length: n }, (_, i) => ({
     x: cx + (i - (n - 1) / 2) * gap,
-    s: mobile ? 0.34 : 0.46,
+    s: mobile ? 0.3 : 0.46,
   }));
 }
 
@@ -343,8 +349,9 @@ export function ritual(get: () => { steps: Product[]; tint: string }): SceneFn {
     studio(st, tint, 0.28);
     st.halo = 1;
     st.lightA = 0.2;
-    // desktop: the list stands in the left third, the products sit in the right two thirds
-    setCamera(st, m ? [0, 1.2, 5.2, 0, -0.12, -0.2] : [0.35, 0.62, 4.6, 0.35, -0.32, 0]);
+    // desktop: the list stands in the left third, the products in the right two thirds;
+    // mobile: the products stand in the upper half, above the list
+    setCamera(st, m ? [0, 1.55, 5.2, 0, -0.95, -0.2] : [0.35, 0.62, 4.6, 0.35, -0.32, 0]);
     st.bottles.forEach((b, i) => {
       // every package is placed, so one put back rises where it belongs
       b.x = (i - 2) * 0.5 + (m ? 0 : 0.95);
@@ -427,7 +434,8 @@ export function productStage(product: Product, getOrbit: () => number, showName 
     const dist = c.mobile ? 5 : 3.4;
     const hgt = product.slot === 3 ? 0.9 : c.mobile ? 0.62 : 0.32;
     st.camP = [Math.sin(az) * dist, hgt, Math.cos(az) * dist];
-    st.camT = [c.mobile ? 0 : -0.35, product.slot === 3 ? -0.45 : -0.28, 0];
+    // mobile: the product stays in the upper part, clear of the text that follows it
+    st.camT = [c.mobile ? 0 : -0.35, product.slot === 3 ? -0.45 : c.mobile ? -0.62 : -0.28, 0];
     if (preset) {
       st.lightA = preset.lightA;
       st.back = preset.back;
@@ -435,7 +443,7 @@ export function productStage(product: Product, getOrbit: () => number, showName 
     }
     st.wInk = product.slot === 2 ? LIGHT_INK : [...INK];
     const b = bottle(st, product.slot);
-    const s = c.mobile ? 0.55 : 0.74;
+    const s = c.mobile ? 0.46 : 0.74;
     b.x = 0;
     b.z = 0;
     b.s = s;
