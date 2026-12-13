@@ -343,7 +343,8 @@ export function ritual(get: () => { steps: Product[]; tint: string }): SceneFn {
     studio(st, tint, 0.28);
     st.halo = 1;
     st.lightA = 0.2;
-    setCamera(st, m ? [0, 1.2, 5.2, 0, -0.12, -0.2] : [0.95, 0.62, 4.6, 0.95, -0.32, 0]);
+    // desktop: the list stands in the left third, the products sit in the right two thirds
+    setCamera(st, m ? [0, 1.2, 5.2, 0, -0.12, -0.2] : [0.35, 0.62, 4.6, 0.35, -0.32, 0]);
     st.bottles.forEach((b, i) => {
       // every package is placed, so one put back rises where it belongs
       b.x = (i - 2) * 0.5 + (m ? 0 : 0.95);

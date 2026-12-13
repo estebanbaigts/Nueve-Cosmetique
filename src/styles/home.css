@@ -524,15 +524,18 @@
   position: absolute;
   left: var(--pad);
   right: var(--pad);
-  top: 44%;
-  font-size: clamp(26px, 2.6vw, 40px);
+  /* bottom left, on the line of the actions: never over a product */
+  bottom: clamp(28px, 7vh, 64px);
+  text-align: left;
+  font-size: clamp(24px, 2.2vw, 34px);
+  line-height: 48px;
 }
 .finale-cta {
   position: absolute;
   left: var(--pad);
   right: var(--pad);
   bottom: clamp(28px, 7vh, 64px);
-  justify-content: center;
+  justify-content: flex-end;
 }
 .wm-fallback.small {
   top: 14%;
@@ -606,6 +609,11 @@
     display: none;
   }
   .finale-sig {
-    top: 40%;
+    bottom: 150px;
+    text-align: center;
+    line-height: 1.1;
+  }
+  .finale-cta {
+    justify-content: center;
   }
 }

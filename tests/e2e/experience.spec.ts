@@ -50,10 +50,10 @@ test('the ritual updates its total and goes to the bag in one action', async ({ 
   const ritual = page.locator('#rituel');
   await ritual.scrollIntoViewIfNeeded();
   await ritual.getByRole('radio', { name: 'Routine quotidienne' }).click();
-  await expect(ritual.locator('.strata-rows li')).toHaveCount(4);
+  await expect(ritual.locator('.ritual-list li')).toHaveCount(4);
   await expect(ritual.locator('.ritual-total')).toHaveText(/177/);
   await ritual.getByRole('button', { name: 'Retirer Recovery Cream du rituel' }).click();
-  await expect(ritual.locator('.strata-rows li')).toHaveCount(3);
+  await expect(ritual.locator('.ritual-list li')).toHaveCount(3);
   await expect(ritual.locator('.ritual-total')).toHaveText(/125/);
   await ritual.getByRole('button', { name: 'Ajouter le rituel au panier' }).click();
   const drawer = page.getByRole('dialog', { name: 'Panier' });

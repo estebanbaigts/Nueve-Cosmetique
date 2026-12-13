@@ -2,9 +2,9 @@ import { expect, type Page } from '@playwright/test';
 
 /**
  * Chromium renders WebGL in software here: a small fixed render scale keeps
- * the frame loop light. `snap` disables damping so the scenes are deterministic.
+ * the frame loop light (world at 0.25, screen at 0.5). `snap` disables damping so the scenes are deterministic.
  */
-export const GL = '?gl=low:0.25&snap';
+export const GL = '?gl=low:0.25:0.5&snap';
 
 export function collectErrors(page: Page): string[] {
   const errors: string[] = [];
