@@ -1,6 +1,9 @@
 // ---------------------------------------------------------------------------
-// Frame composition. With the default camera (0,0,4) → origin, focal 2.4, no
-// pool and one dropper, this reproduces the opening of the prototype exactly.
+// The world pass. With the default camera (0,0,4) → origin, focal 2.4, no
+// pool and one dropper, this reproduces the opening of the prototype. It is
+// drawn below screen resolution when the device needs it; the type, its
+// reflection and the grain are added afterwards at full resolution
+// (composite.glsl), so they never lose their sharpness.
 // ---------------------------------------------------------------------------
 void main() {
   vec2 fc = gl_FragCoord.xy, p = (fc - .5 * R) / R.y;
@@ -10,8 +13,10 @@ void main() {
   vec3 rd = normalize(p.x * CR + p.y * CU + camF * CW);
 
   vec3 c = wallC(fc, p);
+  // surface info: flow of the backdrop, no water, the type visible except behind the drop
+  vec4 sv = vec4(WARP * .5 + .5, 0., 1. - DROPC);
 
-  // tinted glow behind floating bottles (opening), not in the studio
+  // tinted glow behind floating bottles (opening), not over the water
   if (flA < .999) {
     for (int i = 0; i < NB; i++) {
       if (bR[i].y < .002) continue;
@@ -36,20 +41,24 @@ void main() {
     vec3 lp = toL(w, hi);
     float nz = n2(lp.xy * 6. + 3.);
     float vis = smoothstep(nz - .06, nz + .06, bR[hi].z * 1.2 - .1);
-    c = mix(c, sc, bR[hi].y * vis);
+    float a = bR[hi].y * vis;
+    c = mix(c, sc, a);
+    // the package stands in front of the type: the glass shows it refracted instead
+    sv.a *= 1. - a;
   } else if (tf < 1e4) {
     vec3 hp = camP + rd * tf;
     vec3 pc = poolFull(hp, rd, fc);
+    float refl = PFRES;
+    vec3 pn = PN;
     if (hi >= 0) {
-      // part of a bottle still under the milk surface
+      // part of a bottle still under the surface
       vec3 w = camP + rd * th;
       float dep = flY - w.y;
       vec3 sc = shade(hi, w, rd, nrmI(w, hi), fc);
       pc = mix(pc, sc * mix(vec3(1), MILK, .4), .42 * exp(-dep * 3.5) * bR[hi].y);
     }
     c = mix(c, pc, flA);
-    // the type is a screen-space layer: it lies over the pool, never inside its reflection
-    c = word(c, fc, p);
+    sv = vec4(clamp(pn.xz * 2.5 + .5, 0., 1.), refl * flA, sv.a);
   }
 
   // a falling drop of serum (world space)
@@ -63,15 +72,10 @@ void main() {
       vec3 dc = behind(fc + vec2(dot(rr, CR), dot(rr, CU)) * R.y * .3) * mix(vec3(1), TINT[0], .5);
       float fr = pow(1. - max(dot(-rd, n), 0.), 3.);
       c = mix(dc, vec3(1), fr * .5) + strip(reflect(rd, n)) * .6;
+      sv = vec4(.5, .5, 0., 0.);
     }
   }
 
-  c = sheet(c, p);
-  c += (h21(fc + fract(T * 7.) * 91.) - .5) * .02 * grain;
-  if (lin > .5) {
-    // sRGB → linear: the product layer stores the picture in an sRGB target and composes in linear light
-    c = clamp(c, 0., 1.);
-    c = mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c));
-  }
   o = vec4(c, 1);
+  o1 = sv;
 }

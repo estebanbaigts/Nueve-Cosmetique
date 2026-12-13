@@ -12,8 +12,8 @@ import { useI18n } from '../i18n/context';
 const serum = getProduct('serum');
 
 /**
- * 00 · Opening (the approved prototype, untouched) and 01 · the dive into the
- * serum. The section is tall; its stage is sticky.
+ * The opening (the approved prototype's timeline), the wordmark standing on the
+ * water, then the gaze goes into the water. The section is tall; its stage is sticky.
  */
 export function Opening() {
   const { t, locale, href, formatPrice } = useI18n();

@@ -68,6 +68,9 @@ export function ExperienceProvider({ children, quality, preserve }: Props) {
         frames: () => e.frameCount,
         models: () => e.modelsReady,
         foot: () => e.footprints,
+        resolution: () => e.resolution,
+        manual: (on: boolean) => e.setManualClock(on),
+        advance: (s: number) => e.advance(s),
       };
     }
     let alive = true;

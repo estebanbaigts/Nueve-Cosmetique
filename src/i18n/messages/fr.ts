@@ -36,20 +36,18 @@ export const fr = {
   },
   matter: {
     label: 'Quatre matières',
-    chapter: 'Matière',
-    hint: 'Le curseur trouble la surface.',
+    hint: 'Le curseur trouble la surface de l’eau.',
     items: [
-      { name: 'Eau', line: 'Une goutte qui s’étale, puis disparaît.', product: 'serum' },
-      { name: 'Lait', line: 'Des volutes qui se diluent dans l’eau claire.', product: 'cleanser' },
-      { name: 'Huile', line: 'Des gouttes ambrées qui fusionnent.', product: 'glow' },
-      { name: 'Baume', line: 'Une crème qui garde la trace du geste.', product: 'recovery' },
+      { name: 'Eau', line: 'Une eau claire qui glisse, puis disparaît.', product: 'serum' },
+      { name: 'Lait', line: 'Des volutes qui se diluent dans l’eau.', product: 'cleanser' },
+      { name: 'Huile', line: 'Des gouttes dorées qui flottent et se rejoignent.', product: 'glow' },
+      { name: 'Baume', line: 'Un ruban de crème qui se plie lentement.', product: 'recovery' },
     ],
   },
   reveal: {
     label: 'Hydra Serum',
-    chapter: 'Révélation',
     beats: [
-      'Il remonte de la matière.',
+      'Il remonte de l’eau.',
       'Verre épais, col argent guilloché, pipette nude.',
       'À contre-jour, le sérum devient lumière.',
       'Une goutte suffit.',
@@ -57,7 +55,6 @@ export const fr = {
   },
   collection: {
     label: 'La collection',
-    chapter: 'Collection',
     title: 'Cinq objets, cinq matières.',
     prev: 'Produit précédent',
     next: 'Produit suivant',
@@ -66,7 +63,6 @@ export const fr = {
   },
   ritual: {
     label: 'Composer un rituel',
-    chapter: 'Rituel',
     title: 'Quelle est votre intention ?',
     goals: {
       hydration: 'Hydratation',
@@ -77,7 +73,8 @@ export const fr = {
     order: 'Dans l’ordre',
     remove: (name: string) => `Retirer ${name} du rituel`,
     restore: (name: string) => `Remettre ${name}`,
-    removed: 'Retirés',
+    removed: 'Retirés du rituel',
+    removeShort: 'Retirer',
     total: 'Total du rituel',
     addAll: 'Ajouter le rituel au panier',
     added: 'Rituel ajouté',

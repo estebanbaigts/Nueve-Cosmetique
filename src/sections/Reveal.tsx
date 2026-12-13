@@ -8,22 +8,18 @@ import { useProgress } from '../hooks/useProgress';
 import { useI18n } from '../i18n/context';
 
 const serum = getProduct('serum');
-const BEAT_STARTS = [
-  0.04,
-  REVEAL_BEATS.macro - 0.06,
-  REVEAL_BEATS.orbit - 0.06,
-  REVEAL_BEATS.drop - 0.12,
-];
+const BEAT_STARTS = [0.06, REVEAL_BEATS.macro - 0.12, REVEAL_BEATS.light - 0.1, REVEAL_BEATS.drop - 0.1];
 
 function beatOf(s: number): number {
   let b = -1;
   BEAT_STARTS.forEach((start, i) => {
     if (s >= start) b = i;
   });
-  return s > 0.9 ? -1 : b;
+  // the beats leave before the name rises: one voice at a time
+  return s > REVEAL_BEATS.name - 0.02 ? -1 : b;
 }
 
-/** 03 · Hydra Serum rises out of the matter; the camera studies it; commerce stays readable. */
+/** Hydra Serum rises out of the water; the camera studies it; commerce stays readable. */
 export function Reveal() {
   const { t, locale, href, formatPrice } = useI18n();
   const ref = useRef<HTMLElement>(null);
@@ -32,20 +28,16 @@ export function Reveal() {
   const scene = useMemo(() => reveal(locale, serum), [locale]);
   useScene(ref, scene);
   useProgress(ref, (p) => {
-    const s = Math.max(0, (p - 0.1) / 0.9);
-    setBeat(p < 0.1 ? -1 : beatOf(s));
-    setShown(p > 0.14);
+    setBeat(beatOf(p));
+    setShown(p > REVEAL_BEATS.name - 0.02);
   });
 
   return (
     <section ref={ref} className="reveal" aria-labelledby="reveal-title">
       <div className="stick">
-        <p className="eyebrow chapter">
-          <b>03</b> {t.reveal.chapter}
-        </p>
         <div className="beats" aria-hidden="true">
           {t.reveal.beats.map((line, i) => (
-            <p key={line} className={`beat d i beat-${i}`} data-on={i === beat}>
+            <p key={line} className="beat d i" data-on={i === beat}>
               {line}
             </p>
           ))}

@@ -2,7 +2,6 @@ import {
   DirectionalLight,
   Group,
   LinearFilter,
-  LinearMipmapLinearFilter,
   Mesh,
   PlaneGeometry,
   ShaderMaterial,
@@ -27,14 +26,18 @@ import { createStudioEnvironment } from './studioEnvironment';
  * The product layer: the five NUVÉ packages as real 3D models, drawn with
  * three.js in the same WebGL2 context as the shader world.
  *
- * Each frame where the scene shows products, the engine first renders the
- * shader world (fluid, milk pool, type) into `backdrop`, an sRGB target, with
- * the packages left out. three.js then draws that picture as the scene
- * background and the models over it, with the camera and the transforms of
- * the same StageState. Glass refracts the backdrop (three's transmission
- * pass), liquids sample it directly (see materials.ts), and the contact
- * shadows and ripples of the pool are still computed by the shader from the
- * package positions, so the models sit in the milk.
+ * Each frame where the scene shows products:
+ * 1. `renderReflection` draws the models mirrored under the water plane into
+ *    a small transparent target (their reflection);
+ * 2. the engine composes the picture (world, title, the title's reflection,
+ *    the models' reflection, grain) into `backdrop`, an sRGB target at screen
+ *    resolution, with the packages themselves left out;
+ * 3. `render` draws that picture as the scene background and the models over
+ *    it, with the camera and the transforms of the same StageState. Glass
+ *    refracts the backdrop (three's transmission pass), liquids sample it
+ *    directly (see materials.ts), and the contact shadows and ripples of the
+ *    pool are computed by the shader from the package positions, so the
+ *    models sit in the water.
  *
  * The layer is loaded after the opening (dynamic import). Until a model has
  * arrived, its slot keeps the raymarched package; when it arrives it
@@ -61,6 +64,8 @@ export class ProductLayer {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(30, 1, 0.05, 60);
   private readonly backdrop: WebGLRenderTarget;
+  /** The models mirrored under the surface (null on the low tier). */
+  private readonly mirror: WebGLRenderTarget | null;
   private readonly world: WorldUniforms = createWorldUniforms();
   private readonly env: Texture;
   private readonly rim = new DirectionalLight('#ffe6c8', 0);
@@ -90,35 +95,31 @@ export class ProductLayer {
     this.backdrop = new WebGLRenderTarget(1, 1, {
       colorSpace: SRGBColorSpace,
       depthBuffer: false,
-      minFilter: LinearMipmapLinearFilter,
+      minFilter: LinearFilter,
       magFilter: LinearFilter,
-      // the mip chain is built by hand after the shader pass (depth of field)
-      generateMipmaps: true,
+      generateMipmaps: false,
     });
+    this.mirror =
+      options.tier === 'low'
+        ? null
+        : new WebGLRenderTarget(1, 1, {
+            colorSpace: SRGBColorSpace,
+            minFilter: LinearFilter,
+            magFilter: LinearFilter,
+            generateMipmaps: false,
+          });
     this.world.texture.value = this.backdrop.texture;
-    // The backdrop is a full-screen quad rather than scene.background: it can be
-    // softened for the depth of field, and it is part of what glass refracts.
+    // The backdrop is a full-screen quad rather than scene.background: it is part of
+    // what glass refracts. The depth of field is already in it (composite.glsl).
     this.background = new Mesh(
       new PlaneGeometry(2, 2),
       new ShaderMaterial({
-        uniforms: { map: this.world.texture, uBlur: this.world.blur, uRes: this.world.resolution },
+        uniforms: { map: this.world.texture },
         vertexShader:
           'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, .9999, 1.); }',
-        fragmentShader: `uniform sampler2D map; uniform float uBlur; uniform vec2 uRes; varying vec2 vUv;
+        fragmentShader: `uniform sampler2D map; varying vec2 vUv;
           void main(){
-            vec3 c;
-            if (uBlur < .02) c = texture2D(map, vUv).rgb;
-            else {
-              // a few taps at a coarser level of the mip chain: a soft, round bokeh
-              float lod = uBlur * 3.2;
-              vec2 r = exp2(lod) * 1.2 / uRes;
-              c = textureLod(map, vUv, lod).rgb * .28;
-              c += textureLod(map, vUv + vec2(r.x, r.y * .4), lod).rgb * .18;
-              c += textureLod(map, vUv + vec2(-r.x * .4, r.y), lod).rgb * .18;
-              c += textureLod(map, vUv + vec2(-r.x, -r.y * .4), lod).rgb * .18;
-              c += textureLod(map, vUv + vec2(r.x * .4, -r.y), lod).rgb * .18;
-            }
-            gl_FragColor = vec4(c, 1.);
+            gl_FragColor = vec4(texture2D(map, vUv).rgb, 1.);
             #include <colorspace_fragment>
           }`,
         depthTest: false,
@@ -209,6 +210,7 @@ export class ProductLayer {
     const r = this.three;
     r.setSize(width, height, false);
     this.backdrop.setSize(width, height);
+    this.mirror?.setSize(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)));
     this.world.resolution.value.set(width, height);
     // make three allocate the target, then hand its framebuffer to the shader pass
     r.setRenderTarget(this.backdrop);
@@ -219,25 +221,8 @@ export class ProductLayer {
     r.resetState();
   }
 
-  /** Draws the models over the backdrop (call right after the shader pass). */
-  render(st: StageState, time: number, dt: number): void {
-    const r = this.three;
-    r.resetState();
-    this.clock += dt;
-    this.world.time.value = time;
-    this.world.back.value = st.back;
-    this.world.blur.value = st.dof;
-    if (st.dof > 0.02) {
-      // build the mip chain of the backdrop the shader just drew
-      const gl = r.getContext();
-      const tex = (r.properties.get(this.backdrop.texture) as { __webglTexture?: WebGLTexture })
-        .__webglTexture;
-      if (tex) {
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.bindTexture(gl.TEXTURE_2D, null);
-      }
-    }
+  /** Camera, light and the transform of every model for this frame. */
+  private place(st: StageState): boolean {
     // the shader camera: focal length camF over a screen one unit tall
     const cam = this.camera;
     cam.fov = (2 * Math.atan(0.5 / Math.max(st.camF, 0.1)) * 180) / Math.PI;
@@ -245,14 +230,11 @@ export class ProductLayer {
     cam.up.set(0, 1, 0);
     cam.lookAt(st.camT[0], st.camT[1], st.camT[2]);
     cam.updateProjectionMatrix();
-
-    // below the milk surface the packages are cut (they emerge from the pool)
-    this.floor.constant = st.flA > 0.5 ? -st.flY : 50;
     // the studio turns with the light of the scene; a warm rim for backlit moments
     this.scene.environmentRotation.set(0, -st.lightA, 0);
     this.scene.environmentIntensity = 1 - 0.3 * st.deep;
     this.rim.intensity = st.back * 2.5;
-
+    let any = false;
     for (const s of this.slots) {
       const b = st.bottles[s.asset.slot];
       const m = s.model;
@@ -260,6 +242,7 @@ export class ProductLayer {
         s.holder.visible = false;
         continue;
       }
+      any = true;
       s.holder.visible = true;
       s.holder.position.set(b.x, b.y, b.z);
       s.holder.scale.setScalar(Math.max(b.s, 1e-3));
@@ -267,14 +250,63 @@ export class ProductLayer {
       const swap = this.instant ? 1 : Math.min(1, (this.clock - s.since) / SWAP_IN);
       m.reveal.value = Math.min(b.reveal, b.a, swap * swap * (3 - 2 * swap));
     }
+    return any;
+  }
+
+  /**
+   * Draws the models mirrored under the water plane (scale −1 in y about the
+   * surface, cut above it) into a small transparent target. Seen with the same
+   * camera, that picture is exactly what a flat water surface reflects; the
+   * composition bends it with the water's normals. Returns null when there is
+   * nothing to reflect.
+   */
+  renderReflection(st: StageState): WebGLTexture | null {
+    const target = this.mirror;
+    if (!target || st.flA < 0.5 || !this.place(st)) return null;
+    const r = this.three;
+    r.resetState();
+    for (const s of this.slots) {
+      if (!s.holder.visible) continue;
+      s.holder.position.y = 2 * st.flY - s.holder.position.y;
+      s.holder.scale.y = -s.holder.scale.y;
+    }
+    this.background.visible = false;
+    this.floor.normal.set(0, -1, 0);
+    this.floor.constant = st.flY;
+    r.setClearColor(0x000000, 0);
+    r.setRenderTarget(target);
+    r.render(this.scene, this.camera);
     r.setRenderTarget(null);
-    r.render(this.scene, cam);
+    r.setClearColor(0x000000, 1);
+    this.floor.normal.set(0, 1, 0);
+    this.background.visible = true;
+    r.resetState();
+    const tex = (r.properties.get(target.texture) as { __webglTexture?: WebGLTexture })
+      .__webglTexture;
+    return tex ?? null;
+  }
+
+  /** Draws the models over the backdrop (call right after the composition pass). */
+  render(st: StageState, time: number, dt: number): void {
+    const r = this.three;
+    r.resetState();
+    this.clock += dt;
+    this.world.time.value = time;
+    this.world.back.value = st.back;
+    this.world.blur.value = st.dof;
+    this.place(st);
+    // below the water surface the packages are cut (they emerge from the pool)
+    this.floor.normal.set(0, 1, 0);
+    this.floor.constant = st.flA > 0.5 ? -st.flY : 50;
+    r.setRenderTarget(null);
+    r.render(this.scene, this.camera);
   }
 
   dispose(): void {
     this.disposed = true;
     for (const s of this.slots) s.model?.dispose();
     this.backdrop.dispose();
+    this.mirror?.dispose();
     this.background.geometry.dispose();
     this.background.material.dispose();
     this.env.dispose();

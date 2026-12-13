@@ -1,19 +1,28 @@
 import type { TypeSpec } from '../stage/stage';
 
-/** Display face: Aalto Display when the licensed file is installed, Fraunces otherwise. */
-export const DISPLAY_FONT = '"Aalto Display", "Fraunces Variable", Fraunces, Georgia, serif';
-/** Aalto Display has no italic: italic lines stay in Fraunces rather than a slanted fake. */
-export const DISPLAY_ITALIC_FONT = '"Fraunces Variable", Fraunces, Georgia, serif';
+/** Display face (titles, product names, editorial lines): Instrument Serif, regular and italic. */
+export const DISPLAY_FONT = '"Instrument Serif", Georgia, serif';
+export const DISPLAY_ITALIC_FONT = DISPLAY_FONT;
+/** The NUVÉ wordmark of the opening and the finale. */
+export const WORDMARK_FONT = DISPLAY_FONT;
+export const DISPLAY_WEIGHT = 400;
 export const TEXT_FONT = '"Instrument Sans Variable", "Instrument Sans", system-ui, sans-serif';
 
 /**
- * Draws the type layer: red channel = sharp glyphs, green channel = the same
- * glyphs blurred. The shader mixes and thresholds the two to melt the letters
- * (see word() in surfaces.glsl).
+ * Draws the type layer at the full resolution of the screen: red channel =
+ * sharp glyphs, green channel = the same glyphs blurred. The composition
+ * shader shows the red channel as it is (its antialiasing is the canvas's),
+ * mixes and thresholds the two to melt the letters, and reads both, mirrored,
+ * for the reflection in the water.
  */
 export class TypeLayer {
   readonly canvas = document.createElement('canvas');
   private readonly ctx: CanvasRenderingContext2D;
+  /**
+   * The line the letters stand on (just under their lowest point), as a
+   * fraction of the height from the top; null when nothing is drawn.
+   */
+  line: number | null = null;
 
   constructor() {
     const ctx = this.canvas.getContext('2d');
@@ -35,6 +44,7 @@ export class TypeLayer {
     x.filter = 'none';
     x.fillStyle = '#000';
     x.fillRect(0, 0, w, h);
+    this.line = null;
     if (!spec) return;
     if (spec.kind === 'wordmark') this.wordmark(spec.sp, spec.k, mobile, spec.y, spec.scale);
     else this.title(spec);
@@ -47,15 +57,17 @@ export class TypeLayer {
     const w = canvas.width;
     const h = canvas.height;
     const letters = ['N', 'U', 'V', 'E'];
-    x.font = `300 100px ${DISPLAY_FONT}`;
+    x.font = `${DISPLAY_WEIGHT} 100px ${WORDMARK_FONT}`;
     const base = letters.reduce((a, c) => a + x.measureText(c).width, 0) + 6;
     const s =
       Math.min(((w * (mobile ? 0.9 : 0.82)) / base) * 100, (h * (mobile ? 0.26 : 0.4)) / 0.72) *
       scale;
-    x.font = `300 ${s}px ${DISPLAY_FONT}`;
+    x.font = `${DISPLAY_WEIGHT} ${s}px ${WORDMARK_FONT}`;
     const ws = letters.map((c) => x.measureText(c).width);
     const total = ws.reduce((a, b) => a + b, 0) + sp * s * 3;
     const by = h * (yFrac ?? (mobile ? 0.3 : 0.47)) + s * 0.36;
+    // NUVE has no descender: the letters stand on their baseline, with a hair of air
+    this.line = (by + s * 0.035) / h;
     const r = s * 0.05;
     const rest = by - s * 0.8;
     const dy = rest - (1 - k) * h * 0.6;
@@ -92,7 +104,7 @@ export class TypeLayer {
     const w = canvas.width;
     const h = canvas.height;
     let size = spec.size * h;
-    const style = spec.italic ? 'italic 300' : '300';
+    const style = spec.italic ? `italic ${DISPLAY_WEIGHT}` : `${DISPLAY_WEIGHT}`;
     const face = spec.italic ? DISPLAY_ITALIC_FONT : DISPLAY_FONT;
     x.font = `${style} ${size}px ${face}`;
     const width = x.measureText(spec.text).width;
@@ -103,6 +115,9 @@ export class TypeLayer {
     }
     x.textAlign = spec.align ?? 'center';
     x.textBaseline = 'middle';
+    // the lowest point of the glyphs (descenders included), then a hair of air above the water
+    const bottom = spec.y * h + x.measureText(spec.text).actualBoundingBoxDescent;
+    this.line = (bottom + size * 0.05) / h;
     for (const [color, blur] of [
       ['#f00', 0],
       ['#0f0', size * 0.06],
@@ -136,7 +151,7 @@ export function drawLabelAtlas(rows: readonly LabelLine[]): HTMLCanvasElement {
   x.textAlign = 'center';
   rows.forEach((row, i) => {
     const top = i * 256;
-    x.font = `300 92px ${DISPLAY_FONT}`;
+    x.font = `${DISPLAY_WEIGHT} 96px ${WORDMARK_FONT}`;
     x.fillText(row.brand, 256, top + 112);
     x.font = `500 30px ${TEXT_FONT}`;
     x.fillText(row.name.toUpperCase().split('').join(' '), 256, top + 166);

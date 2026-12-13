@@ -17,50 +17,118 @@ float footD(vec3 hp, int i) {
   return mapI(hp, i);
 }
 
+// Calm water: two long, slow swells, a faint ring around each package, the
+// pointer's trouble and the impact ripple. High frequencies fade with the
+// distance so the far water never shimmers.
 vec3 poolNormal(vec3 hp) {
   vec2 x = hp.xz, g = vec2(0);
-  g += .025 * vec2(cos(x.x * 3.1 + T * .7), cos(x.y * 4.3 - T * .5));
-  g += .012 * vec2(cos(x.y * 7. + x.x * 2. + T), cos(x.x * 6. - T * 1.3));
+  float far = smoothstep(14., 3., length(hp - camP));
+  g += .016 * vec2(cos(x.x * 2.3 + T * .32), cos(x.y * 3.1 - T * .24));
+  g += .006 * far * vec2(cos(x.y * 6. + x.x * 1.7 + T * .45), cos(x.x * 5.2 - T * .5));
   for (int i = 0; i < NB; i++) {
     if (bR[i].y < .01) continue;
     float d = max(footD(hp, i), 0.);
     vec2 dir = normalize(x - bP[i].xz + 1e-4);
-    g += dir * cos(d * 55. - T * 4.) * exp(-d * 7.) * .05 * bR[i].y;
+    g += dir * cos(d * 30. - T * 1.4) * exp(-d * 9.) * .022 * bR[i].y * far;
+  }
+  if (ptr > .001) {
+    // the pointer, projected on the water, leaves a soft moving dimple
+    vec3 rm = normalize(M.x * CR + M.y * CU + camF * CW);
+    if (rm.y < -1e-3) {
+      vec2 d = x - (camP + rm * ((flY - camP.y) / rm.y)).xz;
+      g += d * exp(-dot(d, d) * 9.) * .5 * ptr * min(length(MV) * 6., 1.);
+    }
   }
   if (rip2.z >= 0.) {
     vec2 d = x - rip2.xy;
     float r = length(d);
-    float w = cos(r * 28. - rip2.z * 9.) * exp(-r * 1.5) * exp(-rip2.z * 1.1) * smoothstep(rip2.z * .9 + .1, rip2.z * .9 - .5, r);
-    g += d / (r + 1e-3) * w * rip2.w;
+    float w = cos(r * 22. - rip2.z * 6.) * exp(-r * 1.6) * exp(-rip2.z * .9) * smoothstep(rip2.z * .7 + .1, rip2.z * .7 - .5, r);
+    g += d / (r + 1e-3) * w * rip2.w * far;
   }
   return normalize(vec3(-g.x, 1., -g.y));
 }
 
-// Milk mirror without bottle reflections (used through glass and in reflections).
+// What lies under the surface: an opaque milk pool in the studio scenes, or
+// clear pearly water carrying the matters (clar). The refracted ray meets a
+// plane below the surface; the matters are drawn on it in world space, so
+// they keep their place and their perspective as the camera moves.
+float OILM = 0.;
+vec3 poolBody(vec3 hp, vec3 rd, vec3 n) {
+  vec3 milk = mix(MILK, MILK * mix(vec3(1), bgT, .6), clamp(bgA + .2, 0., 1.)) * .93;
+  OILM = 0.;
+  if (clar < .002) return milk;
+  vec3 tr = refract(rd, n, .75);
+  float t = .6 / max(-tr.y, .1);
+  vec2 q = hp.xz + tr.xz * t;
+  float path = clamp(t * .3, 0., 1.);
+  vec3 wat = mix(vec3(.88, .93, .93), vec3(.62, .73, .77), path);
+  wat = mix(wat, wat * mix(vec3(1), bgT, .55), .6);
+  // soft light on the floor: low frequency, slow
+  wat += smoothstep(.5, .78, fbm(q * 1.3 + vec2(T * .02, -T * .015))) * .05 * (mW.x + .3);
+  float mk = milkF(q) * mW.y;
+  wat = mix(wat, vec3(.985, .975, .962), mk * .92);
+  float bm = balmF(q) * mW.w;
+  wat = mix(wat, vec3(.96, .85, .81) * (.94 + .08 * n.y), bm * .7);
+  if (mW.z > .002) {
+    // oil floats: thin golden lenses that tint and magnify what lies beneath,
+    // with a fine meniscus and one soft highlight; never an opaque disc
+    vec2 g;
+    float f = oilF(hp.xz + tr.xz * .06, g);
+    float om = smoothstep(.95, 1.35, f) * mW.z;
+    vec3 dn = normalize(vec3(-g.x * .012, 1., -g.y * .012));
+    vec3 under = mix(vec3(.88, .93, .93), vec3(.7, .78, .8), path) * mix(vec3(1), bgT, .3);
+    vec3 oc = under * mix(vec3(1., .9, .66), vec3(1.02, .95, .8), smoothstep(1.2, 3., f));
+    oc *= .94 + .08 * dn.y;
+    oc += pow(max(dot(reflect(rd, dn), normalize(vec3(-.3, .8, .5))), 0.), 60.) * .22;
+    float rim = smoothstep(.9, 1., f) * (1. - smoothstep(1., 1.18, f));
+    wat = mix(wat, oc, om * .85);
+    wat *= 1. - rim * .06 * mW.z;
+    OILM = om;
+  }
+  return mix(milk, wat, clar);
+}
+
+float PFRES = 0.; // reflectivity of the water at the last poolSimple() call
+vec3 PN = vec3(0, 1, 0);
+
+// The pool, with the backdrop reflected in it (no bottle reflections: used through glass too).
 vec3 poolSimple(vec3 hp, vec3 rd, out vec3 n) {
   n = poolNormal(hp);
+  PN = n;
   vec3 rr = reflect(rd, n);
   vec2 q = vec2(dot(rr, CR), dot(rr, CU)) * camF / max(dot(rr, CW), .08);
-  NOWORD = true;
+  bool wi = WORDIN;
+  WORDIN = false;
   vec3 refl = wallC(q * R.y + .5 * R, q);
-  NOWORD = false;
-  float fres = .25 + .75 * pow(1. - max(dot(-rd, n), 0.), 4.);
-  vec3 base = mix(MILK, MILK * mix(vec3(1), bgT, .6), clamp(bgA + .2, 0., 1.)) * .93 * (1. - .35 * deep);
+  WORDIN = wi;
+  vec3 base = poolBody(hp, rd, n);
+  float f0 = mix(.25, .05, clar);
+  float fres = (f0 + (1. - f0) * pow(1. - max(dot(-rd, n), 0.), 4.)) * (1. - .45 * OILM);
+  for (int i = 0; i < NB; i++) {
+    if (bR[i].y < .01 || halo < .002) continue;
+    vec2 d = hp.xz - bP[i].xz;
+    float r = .9 * bP[i].w;
+    base = mix(base, base * mix(vec3(1), bL[i], .85) * 1.03, halo * bR[i].y * exp(-dot(d, d) / (r * r)));
+  }
+  base *= 1. - .35 * deep;
   vec3 c = mix(base, refl, fres);
   for (int i = 0; i < NB; i++) {
     if (bR[i].y < .01) continue;
     vec2 d = hp.xz - bP[i].xz;
     float r = .42 * bP[i].w;
-    c *= 1. - .35 * bR[i].y * exp(-dot(d, d) / (r * r));
-    c += exp(-max(footD(hp, i), 0.) * 90.) * (bHide[i] > .5 ? .16 : .3) * bR[i].y;
+    c *= 1. - .3 * bR[i].y * exp(-dot(d, d) / (r * r));
+    c += exp(-max(footD(hp, i), 0.) * 90.) * (bHide[i] > .5 ? .14 : .26) * bR[i].y;
   }
+  PFRES = fres;
   return c;
 }
 
-// What is seen through glass: the wall, or the pool when the ray goes down.
+// What is seen through glass: the wall (with the type), or the pool when the ray goes down.
 vec3 behind(vec2 fc) {
   vec2 p = (fc - .5 * R) / R.y;
+  WORDIN = true;
   vec3 c = wallC(fc, p);
+  WORDIN = false;
   if (flA > .001) {
     vec3 rd = normalize(p.x * CR + p.y * CU + camF * CW);
     if (rd.y < -1e-4) {
@@ -108,14 +176,14 @@ vec3 shade(int i, vec3 w, vec3 rd, vec3 n, vec2 fc) {
     col = behind(fo);
     float top = ty == 0 ? .16 : ty == 2 ? .28 : .38;
     float base = ty == 0 ? .04 : ty == 2 ? .2 : .14;
-    float lvl = base + .025 * sin(lp.x * 7. + T * 1.4) + .015 * sin(lp.z * 9. - T);
+    float lvl = base + .012 * sin(lp.x * 5. + T * .5) + .008 * sin(lp.z * 7. - T * .4);
     float body = step(lp.y, top);
     float liq = body * smoothstep(lvl + .004, lvl - .004, lp.y);
     if (mat > 8.5) col *= vec3(1., .7, .36);
     col = mix(col, col * tint * 1.08 + tint * .1, .8 * liq);
     col += exp(-abs(lp.y - lvl) * 140.) * .4 * body;
     if (ty != 1) {
-      vec2 g = vec2(atan(lp.z, lp.x) * 1.6, lp.y * 11. - T * (.35 + .5 * bub));
+      vec2 g = vec2(atan(lp.z, lp.x) * 1.6, lp.y * 11. - T * (.1 + .18 * bub));
       vec2 id = floor(g), f = fract(g) - .5;
       float rn = h21(id);
       vec2 o2 = (vec2(h21(id + 7.), h21(id + 3.)) - .5) * .5;
@@ -133,7 +201,7 @@ vec3 shade(int i, vec3 w, vec3 rd, vec3 n, vec2 fc) {
   } else if (mat < 1.5 || (mat > 3.5 && mat < 4.5)) {
     // brushed metal: silver, or gold for Glow Concentrate
     col = mix(vec3(.5, .51, .55), vec3(.97, .97, .98), smoothstep(-.5, .7, rf.y)) + st * .6;
-    col *= .93 + .07 * sin(lp.y * 400.);
+    col *= .97 + .03 * sin(lp.y * 160.);
     if (mat > 3.5) col *= vec3(1., .8, .5);
   } else if (mat < 2.5) {
     col = vec3(.79, .64, .56) * (.5 + .55 * wrap) + st * .15 + fr * .15 * vec3(1, .9, .88);
@@ -161,15 +229,18 @@ vec3 shade(int i, vec3 w, vec3 rd, vec3 n, vec2 fc) {
 vec3 poolFull(vec3 hp, vec3 rd, vec2 fc) {
   vec3 n;
   vec3 c = poolSimple(hp, rd, n);
+  float pf = PFRES;
 #if REFLECT
   vec3 rr = reflect(rd, n);
   int hj;
   float t = marchAll(hp + n * .003, rr, 6., hj);
   if (hj >= 0) {
     vec3 w = hp + rr * t;
-    float fres = .35 + .65 * pow(1. - max(dot(-rd, n), 0.), 4.);
-    c = mix(c, shade(hj, w, rr, nrmI(w, hj), fc), fres * .75 * bR[hj].y * exp(-t * .6));
+    c = mix(c, shade(hj, w, rr, nrmI(w, hj), fc), (.3 + .7 * pf) * .7 * bR[hj].y * exp(-t * .6));
   }
 #endif
+  // shading the reflected bottle can look through its glass at the pool: restore this point's values
+  PFRES = pf;
+  PN = n;
   return c;
 }

@@ -28,14 +28,18 @@ export interface StageState {
   bgT: Vec3;
   bgA: number;
   deep: number;
-  conv: number;
-  curtain: number;
-  texMix: number;
-  texKind: number;
-  strA: number;
-  sH: number[];
-  sC: number[];
-  sK: number[];
+  /** Matters suspended in the water: clear water, milk, oil, balm (0..1 each). */
+  mW: number[];
+  /** 0 = opaque milk pool (studio), 1 = clear pearly water where the matters show. */
+  clar: number;
+  /** How much the pointer troubles the water. */
+  ptr: number;
+  /** The water takes the tint of the products standing in it (ritual). */
+  halo: number;
+  /** Amount of the title's reflection in the water (0 = none). */
+  refA: number;
+  /** Lacquer relief of the letters (1 = the wordmark's, lower for titles). */
+  gloss: number;
   camP: Vec3;
   camT: Vec3;
   camF: number;
@@ -99,14 +103,12 @@ export function defaultStage(): StageState {
     bgT: [0.725, 0.863, 0.878],
     bgA: 0,
     deep: 0,
-    conv: 0,
-    curtain: 0,
-    texMix: 0,
-    texKind: 0,
-    strA: 0,
-    sH: [0, 0, 0, 0, 0],
-    sC: new Array<number>(15).fill(1),
-    sK: [0, 0, 0, 0, 0],
+    mW: [0, 0, 0, 0],
+    clar: 0,
+    ptr: 0,
+    halo: 0,
+    refA: 0,
+    gloss: 1,
     camP: [0, 0, 4],
     camT: [0, 0, 0],
     camF: 2.4,
@@ -132,7 +134,6 @@ export function seatedY(slot: number, scale: number, floor = FLOOR_Y): number {
 }
 
 const SNAP = new Set<keyof StageState>([
-  'curtain',
   'rip',
   'rip2',
   'drop',

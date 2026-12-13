@@ -9,7 +9,7 @@ import {
   Vector3,
 } from 'three';
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
-import { DISPLAY_FONT, DISPLAY_ITALIC_FONT, TEXT_FONT } from '../type/typeLayer';
+import { DISPLAY_FONT, DISPLAY_ITALIC_FONT, DISPLAY_WEIGHT, TEXT_FONT } from '../type/typeLayer';
 
 /**
  * Printed labels.
@@ -75,7 +75,7 @@ export function drawLabel(spec: LabelSpec, text: LabelText): HTMLCanvasElement {
 
   if (spec.layout === 'band') {
     // jar: one line around the wall
-    x.font = `300 ${H * 0.42}px ${DISPLAY_FONT}`;
+    x.font = `${DISPLAY_WEIGHT} ${H * 0.44}px ${DISPLAY_FONT}`;
     tracked(x, 'NUVÉ', W * 0.5, H * 0.52, 0.22);
     x.font = `500 ${H * 0.11}px ${TEXT_FONT}`;
     tracked(x, `${text.name.toUpperCase()}  ·  ${text.volume}`, W * 0.5, H * 0.86, 0.2);
@@ -83,14 +83,14 @@ export function drawLabel(spec: LabelSpec, text: LabelText): HTMLCanvasElement {
   }
 
   // wordmark
-  x.font = `300 ${u * 0.2}px ${DISPLAY_FONT}`;
+  x.font = `${DISPLAY_WEIGHT} ${u * 0.21}px ${DISPLAY_FONT}`;
   tracked(x, 'NUVÉ', W / 2, H * 0.24, 0.2);
   // hairline
   x.globalAlpha = 0.7;
   x.fillRect(W * 0.43, H * 0.33, W * 0.14, Math.max(2, H * 0.004));
   x.globalAlpha = 1;
   // product name, italic display
-  x.font = `italic 300 ${u * 0.125}px ${DISPLAY_ITALIC_FONT}`;
+  x.font = `italic ${DISPLAY_WEIGHT} ${u * 0.13}px ${DISPLAY_ITALIC_FONT}`;
   const name = text.name;
   x.textAlign = 'center';
   x.fillText(name, W / 2, H * 0.5);

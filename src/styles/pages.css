@@ -215,9 +215,7 @@
   padding: 0;
   display: grid;
   gap: 6px;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
   opacity: 0.6;
   transition: opacity 0.5s var(--visc);
 }
@@ -258,9 +256,7 @@
   padding: 16px 0 28px;
 }
 .product-details dt {
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 13px;
   color: var(--ink2);
   margin-bottom: 8px;
 }

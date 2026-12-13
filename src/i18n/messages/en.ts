@@ -38,20 +38,18 @@ export const en: Messages = {
   },
   matter: {
     label: 'Four textures',
-    chapter: 'Matter',
-    hint: 'Your cursor stirs the surface.',
+    hint: 'Your cursor stirs the surface of the water.',
     items: [
-      { name: 'Water', line: 'A drop that spreads, then disappears.', product: 'serum' },
-      { name: 'Milk', line: 'Plumes dissolving into clear water.', product: 'cleanser' },
-      { name: 'Oil', line: 'Amber drops that merge.', product: 'glow' },
-      { name: 'Balm', line: 'A cream that keeps the trace of the gesture.', product: 'recovery' },
+      { name: 'Water', line: 'A clear water that glides, then disappears.', product: 'serum' },
+      { name: 'Milk', line: 'Plumes dissolving into the water.', product: 'cleanser' },
+      { name: 'Oil', line: 'Golden drops that float and meet.', product: 'glow' },
+      { name: 'Balm', line: 'A ribbon of cream folding slowly.', product: 'recovery' },
     ],
   },
   reveal: {
     label: 'Hydra Serum',
-    chapter: 'Reveal',
     beats: [
-      'It rises out of the matter.',
+      'It rises out of the water.',
       'Thick glass, engraved silver collar, nude dropper.',
       'Backlit, the serum turns into light.',
       'One drop is enough.',
@@ -59,7 +57,6 @@ export const en: Messages = {
   },
   collection: {
     label: 'The collection',
-    chapter: 'Collection',
     title: 'Five objects, five textures.',
     prev: 'Previous product',
     next: 'Next product',
@@ -68,7 +65,6 @@ export const en: Messages = {
   },
   ritual: {
     label: 'Compose a ritual',
-    chapter: 'Ritual',
     title: 'What is your intention?',
     goals: {
       hydration: 'Hydration',
@@ -79,7 +75,8 @@ export const en: Messages = {
     order: 'In order',
     remove: (name: string) => `Remove ${name} from the ritual`,
     restore: (name: string) => `Put back ${name}`,
-    removed: 'Removed',
+    removed: 'Taken out of the ritual',
+    removeShort: 'Remove',
     total: 'Ritual total',
     addAll: 'Add the ritual to the bag',
     added: 'Ritual added',

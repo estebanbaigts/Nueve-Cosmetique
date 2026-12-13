@@ -17,7 +17,7 @@ import { useI18n } from '../i18n/context';
 
 const COUNT = BY_SLOT.length;
 
-/** 04 · Collection: five bottles on the milk pool, one brought forward at a time. */
+/** The collection: five packages standing on the water, one brought forward at a time. */
 export function Collection() {
   const { t, locale, href, formatPrice } = useI18n();
   const { engine } = useExperience();
@@ -67,9 +67,6 @@ export function Collection() {
         onPointerUp={onUp}
         onPointerCancel={() => (swipe.current = null)}
       >
-        <p className="eyebrow chapter">
-          <b>04</b> {t.collection.chapter}
-        </p>
         <h2 id="collection-title" className="sr">
           {t.collection.title}
         </h2>
@@ -82,13 +79,13 @@ export function Collection() {
                 aria-current={i === slot ? 'true' : undefined}
                 onClick={() => select(i)}
               >
-                <small>{String(i + 1).padStart(2, '0')}</small> {p.name}
+                {p.name}
               </button>
             </li>
           ))}
         </ol>
         <div className="col-info" aria-live="polite">
-          <p className="meta col-pos">{t.collection.position(slot + 1, COUNT)}</p>
+          <p className="sr">{t.collection.position(slot + 1, COUNT)}</p>
           <p className="col-kind">
             {product.kind[locale]} · {product.volumeMl} ml
           </p>

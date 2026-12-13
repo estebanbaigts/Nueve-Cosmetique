@@ -8,7 +8,7 @@ import { useProgress } from '../hooks/useProgress';
 import { useI18n } from '../i18n/context';
 import { cart } from '../store/cart';
 
-/** 06 · Final touch: the matters converge, the five bottles rise, NUVÉ returns. */
+/** Conclusion: the range rises from the water, NUVÉ stands on it again, three ways on. */
 export function Finale() {
   const { t, href } = useI18n();
   const { glOk } = useExperience();

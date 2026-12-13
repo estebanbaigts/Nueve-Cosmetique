@@ -7,40 +7,41 @@
 precision highp float;
 #define NB 5
 
-uniform vec2 R;          // drawing buffer size (px)
+uniform vec2 R;          // size of the world target (px); the world is drawn below screen resolution
 uniform float T;         // time (s)
 uniform vec2 M, MV;      // pointer (screen units, height = 1) and its velocity
 
-// type layer (wordmark / titles drawn in a 2D canvas; R = sharp, G = blurred)
+// type layer (wordmark / titles drawn in a 2D canvas; R = sharp, G = blurred). The world only
+// samples it for what is seen *through* glass; the letters themselves are composed afterwards
+// at full resolution (composite.glsl), with their reflection in the water.
 uniform sampler2D W;
 uniform float melt;      // 0 sharp → 1 molten
 uniform float WR;        // reveal radius around the impact (intro)
 uniform float wTh;       // extra threshold: dissolves the letters
 uniform float wA;        // layer opacity
 uniform float wWarp;     // extra drift by the fluid flow
-uniform float S;         // vertical offset of the layer (px)
+uniform float S;         // vertical offset of the layer (px of this target)
 uniform vec3 wInk;       // letter colour
 uniform vec3 drop, rip;  // 2D falling drop (xy, radius) and impact ripple (xy, age)
 
 // product label atlas (5 rows, one per product, white text on black)
 uniform sampler2D LBL;
 
-// surfaces
+// the pearly backdrop and the water
 uniform vec3 bgT; uniform float bgA;  // tint of the milky fluid
 uniform float deep;                    // darker, deeper grade
-uniform float conv;                    // final convergence swirl
-uniform float curtain;                 // liquid sheet transition 0 → 1
-uniform float texMix, texKind;         // texture experience (0 water, 1 milk, 2 oil, 3 balm)
-uniform float strA;                    // ritual strata amount
-uniform float sH[5]; uniform vec3 sC[5]; uniform float sK[5];
+uniform vec4 mW;                       // matters suspended in the water: clear water, milk, oil, balm
+uniform float clar;                    // 0 = opaque milk pool, 1 = clear pearly water (the matters show)
+uniform float ptr;                     // the pointer troubles the surface (0..1)
+uniform float halo;                    // the water takes the tint of the products standing in it
 
 // camera
 uniform vec3 camP, camT; uniform float camF;
 
-// studio: milk pool
+// studio: the pool
 uniform float flA, flY;  // pool amount and height
 uniform vec4 rip2;       // ripple on the pool: xz, age (<0 = none), amplitude
-uniform float lightA, back, bub, tilt, grain;
+uniform float lightA, back, bub, tilt;
 
 // bottles: one slot per product (type == slot)
 uniform vec4 bP[NB];     // world position xyz, scale
@@ -49,9 +50,12 @@ uniform vec3 bL[NB];     // liquid / material tint
 uniform vec4 dropW;      // falling serum drop in world space (xyz, radius)
 uniform float bHide[NB]; // 1 = the slot is drawn by the product layer (real model): not raymarched
 uniform float bFoot[NB]; // radius of the real model's base (local units), for the pool
-uniform float lin;       // 1 = write linear colour (the picture becomes the backdrop of the product layer)
 
-out vec4 o;
+// Two targets: the picture, and what the composition needs to know about each pixel:
+// rg = flow of the backdrop (letters drift with it) or normal of the water, b = how much the
+// water reflects here (0 off the pool), a = 1 where nothing stands in front of the type.
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 o1;
 
 const vec3 MILK = vec3(.969, .953, .933), CREAM = vec3(.914, .843, .765), PEARL = vec3(.906, .89, .937),
            BLUSH = vec3(.937, .784, .761), INK = vec3(.165, .133, .149);
@@ -59,8 +63,8 @@ const vec3 TINT[5] = vec3[5](vec3(.725, .863, .878), vec3(.867, .902, .933), vec
                              vec3(.937, .886, .8), vec3(.937, .761, .737));
 
 vec2 WARP;  // flow offset of the last fluid() call, used to drag the letters
-vec2 MN;    // surface normal (xy) of the last matter() call, used to refract the letters
-bool NOWORD = false; // reflections of the wall leave the type out
+bool WORDIN = false; // the type is drawn into the world only where it is seen through glass
+float DROPC = 0.;    // coverage of the 2D drop of the opening (it falls in front of the type)
 vec3 CR, CU, CW;
 
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }

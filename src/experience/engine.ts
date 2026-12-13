@@ -22,6 +22,8 @@ export interface SceneCtx {
   aspect: number;
   pointer: PointerState;
   reduced: boolean;
+  /** The opening is playing (its timeline owns part of the stage). */
+  intro: boolean;
 }
 
 /** A scene writes into the target stage and returns the text of the type layer. */
@@ -108,10 +110,7 @@ export class Engine {
         window.innerHeight,
         navigator as Navigator & { deviceMemory?: number },
       );
-    this.adaptive = new AdaptiveScale(
-      this.quality.scale,
-      options.quality ? this.quality.scale : 0.5,
-    );
+    this.adaptive = new AdaptiveScale(this.quality, window.devicePixelRatio || 1);
     const tints = BY_SLOT.map((p) => hexToVec3(p.tint));
     this.renderer = new Renderer(canvas, this.quality.tier, tints, options.preserve ?? false);
     this.resize();
@@ -133,8 +132,9 @@ export class Engine {
   get now() {
     return this.time;
   }
-  get renderScale() {
-    return this.adaptive.scale;
+  /** Resolution of the screen layers and of the world, in device px per CSS px (diagnostics). */
+  get resolution() {
+    return this.adaptive.resolution();
   }
   /** Number of real product models ready to be drawn (0 until the layer has loaded them). */
   get modelsReady() {
@@ -193,7 +193,7 @@ export class Engine {
   startIntro(): boolean {
     if (this.reduced || this.introPlayed) return false;
     this.introPlayed = true;
-    this.intro = { start: performance.now(), revealed: false };
+    this.intro = { start: this.last, revealed: false };
     return true;
   }
 
@@ -221,7 +221,7 @@ export class Engine {
 
   start(): void {
     const loop = (now: number) => {
-      this.frame(now);
+      if (!this.manualClock) this.frame(now);
       this.raf = requestAnimationFrame(loop);
     };
     this.last = performance.now();
@@ -253,11 +253,17 @@ export class Engine {
     this.resizeTimer = window.setTimeout(() => this.resize(), 120);
   };
 
+  /**
+   * The canvas (type, its reflection, the product models) follows the device
+   * pixel ratio; the world target has its own, adaptive resolution.
+   */
   private resize(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.quality.maxDpr) * this.adaptive.scale;
-    const w = Math.max(1, Math.round(window.innerWidth * dpr));
-    const h = Math.max(1, Math.round(window.innerHeight * dpr));
-    this.renderer.setSize(w, h);
+    this.adaptive.dpr = window.devicePixelRatio || 1;
+    const res = this.adaptive.resolution();
+    const px = (css: number, k: number) => Math.max(1, Math.round(css * k));
+    const w = px(window.innerWidth, res.screen);
+    const h = px(window.innerHeight, res.screen);
+    this.renderer.setSize(w, h, px(window.innerWidth, res.world), px(window.innerHeight, res.world));
     this.products?.setSize(w, h);
     this.type.resize(w, h);
     this.redrawType(this.shownSpec);
@@ -287,7 +293,24 @@ export class Engine {
     return page ? { reg: page, pr: 0 } : null;
   }
 
-  private frame(now: number): void {
+  /**
+   * Development tooling (screenshots of motion in software rendering, where a
+   * frame takes seconds): stops the real-time loop; `advance` then steps the
+   * simulation on a virtual 60 Hz clock and draws only the last step.
+   */
+  private manualClock = false;
+  private pendingDt = 0;
+  setManualClock(on: boolean): void {
+    this.manualClock = on;
+    if (!on) this.last = performance.now();
+  }
+  advance(seconds: number, fps = 60): void {
+    const step = 1000 / fps;
+    const n = Math.max(1, Math.round(seconds * fps));
+    for (let i = 0; i < n; i++) this.frame(this.last + step, i === n - 1);
+  }
+
+  private frame(now: number, draw = true): void {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     if (this.failed) return;
@@ -317,6 +340,7 @@ export class Engine {
       aspect: window.innerWidth / window.innerHeight,
       pointer: this.pointer,
       reduced: this.reduced,
+      intro: this.intro !== null,
     };
     const target = defaultStage();
     const active = this.pickScene();
@@ -325,7 +349,6 @@ export class Engine {
       ctx.pr = active.pr;
       spec = active.reg.fn()(target, ctx);
     }
-    if (this.reduced) target.curtain = 0;
     // A light type ink means a dark picture: the DOM chrome follows.
     const ink = target.wInk;
     const dark = ink[0] * 0.3 + ink[1] * 0.59 + ink[2] * 0.11 > 0.5;
@@ -338,7 +361,8 @@ export class Engine {
       this.current = copyStage(target);
       this.fresh = !active;
     } else {
-      dampStage(this.current, target, this.reduced || this.snap ? 1 : 1 - Math.exp(-dt * 5));
+      // slow enough that a change of scene reads as one movement, never as a cut or a jolt
+      dampStage(this.current, target, this.reduced || this.snap ? 1 : 1 - Math.exp(-dt * 3.2));
     }
     const st = this.current;
 
@@ -349,26 +373,32 @@ export class Engine {
     this.pointer.vy *= 0.9;
     const pointer = this.reduced ? { ...this.pointer, vx: 0, vy: 0 } : this.pointer;
     if (!this.intro) this.requestProducts();
+    this.pendingDt += dt;
+    if (!draw) return;
+    const frameDt = this.pendingDt;
+    this.pendingDt = 0;
     const layer = this.productsFailed ? null : this.products;
     if (layer?.active(st) && layer.backdropTarget) {
       try {
-        this.renderer.render(st, this.time, pointer, window.innerHeight, {
+        const reflection = layer.renderReflection(st);
+        this.renderer.render(st, this.time, pointer, window.innerHeight, this.type, {
           target: layer.backdropTarget,
           linear: true,
           hide: layer.hiddenSlots(st),
           foot: layer.footprints,
+          reflection,
         });
-        layer.render(st, this.time, dt);
+        layer.render(st, this.time, frameDt);
       } catch (error) {
         this.productsFailed = true;
         console.warn('NUVÉ: product layer failed, keeping the raymarched packages', error);
-        this.renderer.render(st, this.time, pointer, window.innerHeight, SCREEN_PASS);
+        this.renderer.render(st, this.time, pointer, window.innerHeight, this.type, SCREEN_PASS);
       }
     } else {
-      this.renderer.render(st, this.time, pointer, window.innerHeight, SCREEN_PASS);
+      this.renderer.render(st, this.time, pointer, window.innerHeight, this.type, SCREEN_PASS);
     }
     this.frames += 1;
-    if (this.adaptive.sample(dt)) this.resize();
+    if (!this.manualClock && this.adaptive.sample(dt)) this.resize();
   }
 
   /** Letters melt and dissolve out, the new text is drawn, then it solidifies. */
@@ -376,14 +406,14 @@ export class Engine {
     const key = keyOf(spec);
     if (key !== this.shownKey) {
       if (!this.shownKey) this.fade = 1;
-      this.fade = this.reduced || this.snap ? 1 : Math.min(1, this.fade + dt / 0.45);
+      this.fade = this.reduced || this.snap ? 1 : Math.min(1, this.fade + dt / 0.55);
       if (this.fade >= 1) {
         this.shownKey = key;
         this.shownSpec = spec;
         this.redrawType(spec);
       }
     } else {
-      this.fade = this.reduced || this.snap ? 0 : Math.max(0, this.fade - dt / 0.7);
+      this.fade = this.reduced || this.snap ? 0 : Math.max(0, this.fade - dt / 0.9);
     }
     const f = smooth(this.fade);
     st.melt = Math.min(1, st.melt + f * 0.85);
@@ -395,7 +425,7 @@ export class Engine {
   private introStep(et: number, st: StageState, mobile: boolean): void {
     if (!this.fontsReady && this.intro) {
       // The timeline waits for the display face: the word must never appear in a fallback font.
-      this.intro.start = performance.now();
+      this.intro.start = this.last;
       et = 0;
     }
     const cyP = 0.5 - (mobile ? 0.3 : 0.47);
@@ -411,6 +441,8 @@ export class Engine {
     const k = k0 ? bounce(k0) : 0;
     const b = st.bottles[0];
     if (b) b.reveal = smooth(cl((et - 1.5) / 1.7));
+    // once the word has set, the fluid below it settles into a mirror of water
+    st.flA = smooth(cl((et - 2.3) / 1.0));
     if (this.fontsReady) {
       this.type.draw({ kind: 'wordmark', sp, k }, mobile);
       this.renderer.uploadType(this.type.canvas);
