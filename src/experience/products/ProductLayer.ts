@@ -102,7 +102,8 @@ export class ProductLayer {
       new PlaneGeometry(2, 2),
       new ShaderMaterial({
         uniforms: { map: this.world.texture, uBlur: this.world.blur, uRes: this.world.resolution },
-        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, .9999, 1.); }',
+        vertexShader:
+          'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, .9999, 1.); }',
         fragmentShader: `uniform sampler2D map; uniform float uBlur; uniform vec2 uRes; varying vec2 vUv;
           void main(){
             vec3 c;
@@ -143,7 +144,9 @@ export class ProductLayer {
 
   /** Starts downloading the models, `first` (a slot) before the others. */
   preload(first = 0): void {
-    const order = [...this.slots].sort((a, b) => (a.asset.slot === first ? -1 : b.asset.slot === first ? 1 : 0));
+    const order = [...this.slots].sort((a, b) =>
+      a.asset.slot === first ? -1 : b.asset.slot === first ? 1 : 0,
+    );
     // one after the other: the hero arrives first and the network is never saturated
     void order.reduce<Promise<unknown>>(
       (chain, slot) => chain.then(() => this.load(slot)),

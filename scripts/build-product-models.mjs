@@ -133,7 +133,10 @@ function roleOf(model, node) {
 function tris(mesh) {
   return mesh
     .listPrimitives()
-    .reduce((n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0);
+    .reduce(
+      (n, p) => n + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3,
+      0,
+    );
 }
 
 async function build(io, model) {
@@ -169,7 +172,8 @@ async function build(io, model) {
     mesh.setName(role);
     for (const prim of mesh.listPrimitives()) {
       prim.setMaterial(material(role));
-      for (const sem of prim.listSemantics()) if (sem !== 'POSITION' && sem !== 'NORMAL') prim.setAttribute(sem, null);
+      for (const sem of prim.listSemantics())
+        if (sem !== 'POSITION' && sem !== 'NORMAL') prim.setAttribute(sem, null);
     }
     if (!parts.has(role)) parts.set(role, []);
     parts.get(role).push(node);
@@ -177,7 +181,8 @@ async function build(io, model) {
 
   const meshesOf = (role) => [...new Set(parts.get(role).map((n) => n.getMesh()))];
   const applyAll = (m) => {
-    for (const mesh of new Set([...parts.values()].flat().map((n) => n.getMesh()))) transformMesh(mesh, m);
+    for (const mesh of new Set([...parts.values()].flat().map((n) => n.getMesh())))
+      transformMesh(mesh, m);
   };
 
   if (axis) {
@@ -187,10 +192,22 @@ async function build(io, model) {
     const c = y;
     const k = 1 / (1 + c);
     const R = [
-      1 - k * (v[1] * v[1] + v[2] * v[2]), k * v[0] * v[1] + v[2], k * v[0] * v[2] - v[1], 0,
-      k * v[0] * v[1] - v[2], 1 - k * (v[0] * v[0] + v[2] * v[2]), k * v[1] * v[2] + v[0], 0,
-      k * v[0] * v[2] + v[1], k * v[1] * v[2] - v[0], 1 - k * (v[0] * v[0] + v[1] * v[1]), 0,
-      0, 0, 0, 1,
+      1 - k * (v[1] * v[1] + v[2] * v[2]),
+      k * v[0] * v[1] + v[2],
+      k * v[0] * v[2] - v[1],
+      0,
+      k * v[0] * v[1] - v[2],
+      1 - k * (v[0] * v[0] + v[2] * v[2]),
+      k * v[1] * v[2] + v[0],
+      0,
+      k * v[0] * v[2] + v[1],
+      k * v[1] * v[2] - v[0],
+      1 - k * (v[0] * v[0] + v[1] * v[1]),
+      0,
+      0,
+      0,
+      0,
+      1,
     ];
     applyAll(R);
   }
@@ -224,8 +241,11 @@ async function build(io, model) {
     const lr = Math.max(...lid.map(([r]) => r));
     const skirt = Math.min(...lid.filter(([r]) => r > lr * 0.97).map(([, y]) => y));
     const dy = shoulder + model.seat.gap - skirt;
-    console.log(`seat ${model.seat.part}: shoulder ${shoulder.toFixed(3)}, skirt ${skirt.toFixed(3)}, dy ${dy.toFixed(3)}`);
-    for (const mesh of meshesOf(model.seat.part)) transformMesh(mesh, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, dy, 0, 1]);
+    console.log(
+      `seat ${model.seat.part}: shoulder ${shoulder.toFixed(3)}, skirt ${skirt.toFixed(3)}, dy ${dy.toFixed(3)}`,
+    );
+    for (const mesh of meshesOf(model.seat.part))
+      transformMesh(mesh, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, dy, 0, 1]);
   }
 
   // scale and seat: height → model.height, base at -model.base, centred on the main part
@@ -259,7 +279,12 @@ async function build(io, model) {
     if (t > BUDGET) {
       const ratio = BUDGET / t;
       for (const prim of mesh.listPrimitives()) {
-        simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error: 0.0008, lockBorder: true });
+        simplifyPrimitive(prim, {
+          simplifier: MeshoptSimplifier,
+          ratio,
+          error: 0.0008,
+          lockBorder: true,
+        });
       }
     }
   }
@@ -268,7 +293,8 @@ async function build(io, model) {
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
 
   const stats = {};
-  for (const mesh of root.listMeshes()) stats[mesh.getName()] = (stats[mesh.getName()] ?? 0) + tris(mesh);
+  for (const mesh of root.listMeshes())
+    stats[mesh.getName()] = (stats[mesh.getName()] ?? 0) + tris(mesh);
   const bin = await io.writeBinary(doc);
   await writeFile(`${OUT}/${model.id}.glb`, bin);
   const b = getBounds(scene);

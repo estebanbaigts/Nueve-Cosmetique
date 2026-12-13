@@ -1,6 +1,9 @@
 import type { TypeSpec } from '../stage/stage';
 
-export const DISPLAY_FONT = '"Fraunces Variable", Fraunces, Georgia, serif';
+/** Display face: Aalto Display when the licensed file is installed, Fraunces otherwise. */
+export const DISPLAY_FONT = '"Aalto Display", "Fraunces Variable", Fraunces, Georgia, serif';
+/** Aalto Display has no italic: italic lines stay in Fraunces rather than a slanted fake. */
+export const DISPLAY_ITALIC_FONT = '"Fraunces Variable", Fraunces, Georgia, serif';
 export const TEXT_FONT = '"Instrument Sans Variable", "Instrument Sans", system-ui, sans-serif';
 
 /**
@@ -90,12 +93,13 @@ export class TypeLayer {
     const h = canvas.height;
     let size = spec.size * h;
     const style = spec.italic ? 'italic 300' : '300';
-    x.font = `${style} ${size}px ${DISPLAY_FONT}`;
+    const face = spec.italic ? DISPLAY_ITALIC_FONT : DISPLAY_FONT;
+    x.font = `${style} ${size}px ${face}`;
     const width = x.measureText(spec.text).width;
     const max = w * (spec.maxW ?? 0.92);
     if (width > max) {
       size *= max / width;
-      x.font = `${style} ${size}px ${DISPLAY_FONT}`;
+      x.font = `${style} ${size}px ${face}`;
     }
     x.textAlign = spec.align ?? 'center';
     x.textBaseline = 'middle';

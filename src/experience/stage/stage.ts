@@ -131,7 +131,16 @@ export function seatedY(slot: number, scale: number, floor = FLOOR_Y): number {
   return floor + (BASE_OFFSET[slot] ?? 0.7) * scale;
 }
 
-const SNAP = new Set<keyof StageState>(['curtain', 'rip', 'rip2', 'drop', 'dropW', 'S', 'WR', 'glb']);
+const SNAP = new Set<keyof StageState>([
+  'curtain',
+  'rip',
+  'rip2',
+  'drop',
+  'dropW',
+  'S',
+  'WR',
+  'glb',
+]);
 
 function dampArray(cur: number[], tgt: readonly number[], k: number): void {
   for (let i = 0; i < cur.length; i++) {

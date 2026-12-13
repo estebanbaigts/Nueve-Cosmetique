@@ -46,10 +46,15 @@ URL flags for testing: `?gl=low:0.5` forces a quality tier and a render scale; `
 
 - [Architecture](docs/ARCHITECTURE.md): engine, shaders, scenes, commerce, deployment.
 - [Art direction](docs/ART_DIRECTION.md): concept, palette, type, tempos, scenes.
+- [Asset research](docs/ASSET_RESEARCH.md) and [Product assets](docs/PRODUCT_ASSETS.md): how the 3D packages were chosen and prepared.
 - [Storyboard](docs/STORYBOARD.md) (French): the audit and plan of the reconstruction.
 - [Development log](docs/DEVELOPMENT_LOG.md), [Bugs and fixes](docs/BUGS_AND_FIXES.md), [Known limitations](docs/KNOWN_LIMITATIONS.md), [Project review](docs/PROJECT_REVIEW.md), [Roadmap](docs/ROADMAP.md).
 - [Prototype](prototypes/direction-preview/index.html): the standalone preview the opening was approved on.
 
 ## Credits
 
-Typefaces: Fraunces (Undercase Type, SIL OFL) and Instrument Sans (Instrument, SIL OFL), self-hosted through Fontsource. No photography, no third-party 3D models.
+Typefaces: Fraunces (Undercase Type, SIL OFL) and Instrument Sans (Instrument, SIL OFL), self-hosted through Fontsource. No photography.
+
+Product models (CC BY 4.0, modified): Beauty Oil Bottle by Melina.Thadea, Pump Bottle by nurhadimli, Bottle with dropper by 1catalogue, Cosmetic Jar by obb404, Beauty Cream Tube by zainzafar, all from Sketchfab. Details and links: [public/models/LICENSES.md](public/models/LICENSES.md).
+
+Display face: Aalto Display (iFrame Type, commercial licence) when a licensed file is supplied at `public/fonts/aalto-display.woff2`; it is not distributed with this repository.

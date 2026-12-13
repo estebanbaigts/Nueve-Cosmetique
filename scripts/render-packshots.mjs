@@ -31,7 +31,12 @@ for (const id of IDS) {
     if (only.length && !only.some((o) => name.startsWith(o))) continue;
     await page.goto(`${BASE}/studio?product=${id}&view=${view}&gl=high:1&snap&studio`);
     await page.waitForFunction(
-      () => window.__studio && window.__studio.fonts() && window.__studio.frames() > 4,
+      // the real model of the product must be in place (the product layer loads after the shader)
+      () =>
+        window.__studio &&
+        window.__studio.fonts() &&
+        window.__studio.frames() > 4 &&
+        window.__studio.models() >= 5,
       undefined,
       { timeout: 600_000, polling: 500 },
     );

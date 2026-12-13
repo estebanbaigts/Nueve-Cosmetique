@@ -121,24 +121,28 @@ function addDissolve(material: Material, reveal: IUniform<number>): void {
   material.onBeforeCompile = (shader, renderer) => {
     previous(shader, renderer);
     shader.uniforms.uReveal = reveal;
-    shader.vertexShader = DISSOLVE_VERT_HEAD + shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      '#include <begin_vertex>\n  vNvLocal = position;',
-    );
-    shader.fragmentShader = DISSOLVE_FRAG_HEAD + shader.fragmentShader
-      .replace(
-        '#include <clipping_planes_fragment>',
-        `#include <clipping_planes_fragment>
+    shader.vertexShader =
+      DISSOLVE_VERT_HEAD +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n  vNvLocal = position;',
+      );
+    shader.fragmentShader =
+      DISSOLVE_FRAG_HEAD +
+      shader.fragmentShader
+        .replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
   float nvNoise = nvN(vNvLocal.xy * 6. + 3.);
   float nvK = uReveal * 1.2 - .1;
   if (uReveal < .999 && nvNoise > nvK) discard;
   float nvEdge = uReveal < .999 ? smoothstep(nvK - .06, nvK, nvNoise) : 0.;`,
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        // the dissolving front glows like a film of milk
-        '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(.98, .95, .93) * nvEdge * 1.4;',
-      );
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          // the dissolving front glows like a film of milk
+          '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(.98, .95, .93) * nvEdge * 1.4;',
+        );
   };
   material.customProgramCacheKey = () => `${previousKey()}|nv-dissolve`;
 }
@@ -194,7 +198,8 @@ export async function loadProductModel(
     }
   });
   let footprint = 0;
-  for (const [r = 0, y = 0] of pts) if (y < minY + asset.height * 0.03) footprint = Math.max(footprint, r);
+  for (const [r = 0, y = 0] of pts)
+    if (y < minY + asset.height * 0.03) footprint = Math.max(footprint, r);
 
   const p = getProduct(asset.product);
   if (printSurface) {

@@ -46,7 +46,11 @@ interface Candidate {
 }
 
 const CANDIDATES: Candidate[] = [
-  { id: '262491a7d9e545a28e587865a5c5b12f', label: 'Beauty Oil Bottle · dropper', hide: /floor|stage/i },
+  {
+    id: '262491a7d9e545a28e587865a5c5b12f',
+    label: 'Beauty Oil Bottle · dropper',
+    hide: /floor|stage/i,
+  },
   { id: '5a8437f66cb6495fa8a75473823c8d01', label: 'Bottle with dropper · amber' },
   { id: '99487445fdb94cd68f6183978e00ff4a', label: 'Treatment serum dropper' },
   { id: '883dcbd9e3d74891845788c73140c8d3', label: 'Oil serum dropper' },
@@ -55,7 +59,11 @@ const CANDIDATES: Candidate[] = [
   { id: '8dc0298ff0e04779b8ba17c05e26da52', label: 'Dropper, perfect UV', hide: /plane/i },
   { id: 'baed914b020e42b59b113c39b135eddc', label: 'Serum bottle · bronze' },
   { id: 'c7943e4531f54d6e85a57f11a3221f87', label: 'Serum (opaque)' },
-  { id: '3fe29274b22048858afc7e7758f1c572', label: 'Pump Bottle (nurhadimli)', hide: /Material\.023/ },
+  {
+    id: '3fe29274b22048858afc7e7758f1c572',
+    label: 'Pump Bottle (nurhadimli)',
+    hide: /Material\.023/,
+  },
   { id: '66d77733e1be423fb45a324764f2a75a', label: 'Cosmetic bottle with pump' },
   { id: '96aa00e885a7404cb8fc617368b5ffdf', label: 'Moisturizing lotion bottle' },
   { id: '48c8eb7b59444cee828748b8e5e14638', label: 'Sanitizer / lotion bottles' },
@@ -66,7 +74,11 @@ const CANDIDATES: Candidate[] = [
   { id: 'da850eea42d5498783bdd0a5ce6d1f14', label: 'Cosmetic tube (hocza)' },
   { id: 'b439d4e1986741988a859094b3d69608', label: 'Cosmetic Tube 1 (Iron_bound)' },
   { id: '4066cb4391794554adba4fc21c5287ad', label: 'Beauty Cream Tube', hide: /box/i },
-  { id: '8aaf1b896afb41169ab7eb8f72842cc3', label: 'Cream Tube (nurhadimli)', hide: /Material\.05[57]/ },
+  {
+    id: '8aaf1b896afb41169ab7eb8f72842cc3',
+    label: 'Cream Tube (nurhadimli)',
+    hide: /Material\.05[57]/,
+  },
 ];
 
 const params = new URLSearchParams(location.search);
@@ -164,7 +176,8 @@ async function candidates(): Promise<void> {
         if (c.hide && (c.hide.test(o.name) || c.hide.test(matName))) o.visible = false;
         if (extraHide && (extraHide.test(o.name) || extraHide.test(matName))) o.visible = false;
         o.castShadow = true;
-        if (o.visible) tris += (o.geometry.index?.count ?? o.geometry.attributes.position?.count ?? 0) / 3;
+        if (o.visible)
+          tris += (o.geometry.index?.count ?? o.geometry.attributes.position?.count ?? 0) / 3;
         if (mode === 'clay') o.material = clay;
       });
       for (let i = root.children.length - 1; i >= 0; i--) {

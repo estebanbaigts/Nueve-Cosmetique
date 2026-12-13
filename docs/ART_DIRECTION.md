@@ -23,7 +23,8 @@ Product tints (also the shader's `TINT[]`): Hydra Serum `#B9DCE0`, Gentle Cleans
 
 ## Type
 
-- **Fraunces** (variable; `SOFT 100`, `WONK 0`, weight 300): display, wordmark, product names, the words of matter (italic). Self-hosted with the SOFT and WONK axes.
+- **Aalto Display** (iFrame Type, commercial): requested display face for the wordmark, titles and the printed labels. Used only when a licensed file is in `public/fonts/aalto-display.woff2`; it is not in the repository.
+- **Fraunces** (variable; `SOFT 100`, `WONK 0`, weight 300): fallback display face, and always the italic (the words of matter, the product names on labels, taglines), since Aalto has no italic. Self-hosted with the SOFT and WONK axes.
 - **Instrument Sans** (variable width, set at 92 %; 85–88 % on buttons and links, widening to 100 % on hover): text and interface.
 - The wordmark is drawn as NUVE with the accent as a falling drop. In the shader it melts, sets, and carries a lacquer relief.
 
@@ -52,15 +53,30 @@ Product tints (also the shader's `TINT[]`): Hydra Serum `#B9DCE0`, Gentle Cleans
 Each package has its own form and material, not a recoloured copy:
 
 - Hydra Serum: clear glass dropper, engraved silver collar, nude bulb.
-- Gentle Cleanser: frosted glass, ribbed silver collar, pearl pump.
-- Glow Concentrate: ribbed amber glass, gold collar, plum bulb. Shown backlit and dark.
-- Daily Moisturizer: opal jar, pearl lid, silver band. Seen from above.
-- Recovery Cream: satin blush tube, crimped end, silver cap.
+- Gentle Cleanser: frosted glass, milky gel, brushed-aluminium foaming pump.
+- Glow Concentrate: slender amber glass, golden oil, ribbed gold collar, plum bulb, light ink label. Shown backlit and dark.
+- Daily Moisturizer: double-wall opal jar, pearl lid, band label. Seen from above.
+- Recovery Cream: satin rosé tube standing on its silver cap, crimped end.
+
+## Products and materials (December 2026)
+
+The packages are real 3D models (see `PRODUCT_ASSETS.md`), all dressed by one material library so they belong to the same house.
+
+- **Glass.** Clear (serum): thick, nearly colourless, dark edges where the wall is seen edge-on, a thin warm glow when backlit. Frosted (cleanser): rough transmission, the gel reads as a soft column. Amber (glow): absorption towards a deep brown, dark at the edges, the oil burns gold when the light is behind. Opal (jar): milky translucency with a pearly sheen.
+- **Liquids.** Never a flat colour: each samples the picture behind the bottle (refraction), absorbs it by thickness, has a meniscus that catches the light, and glows from the back in backlight. Water-clear serum, milky gel, golden oil.
+- **Metal.** Polished silver (serum collar, tube cap), brushed aluminium (pump), gold (glow collar), pearl metal. Collars are knurled (fine vertical ribs in the normals) so the macro shot has something to read.
+- **Soft parts.** Nude rubber and plum lacquer bulbs, pearl lid, satin rosé tube.
+- **Labels.** Printed directly on the glass or the tube: wordmark, hairline, product name in italic, kind in small caps, volume. Nothing else.
+- **Studio.** A softbox environment (large key, fill, top strip, thin rim) on a dark cyclorama with two black flags, so the glass has long clean highlights and dark edges, not a uniform grey reflection. The light turns with the scene (`lightA`); the rim light follows the backlight.
+- **Appearance.** Models dissolve in from the base with a milky edge (noise threshold), rising out of the pool in the reveal; they never pop.
+- **Depth of field.** Only in macro and family shots, applied to the world behind the product.
 
 ## Rules
 
 - No glass panels, no card grids, no rounded "UI cards". Information sits on the matter as type, with hairlines.
 - No stock photography. Every still is rendered by the site's own engine.
+- No recoloured clones: five silhouettes, five glass or plastic families.
+- No aimless rotation: a product turns only to show its label, its collar or its light, and stops.
 - One picture per screen; the DOM never draws decoration.
 - Text over the picture must stay readable: a light gradient under the commerce strip, light ink over dark scenes.
 - Fictional brand: no claims, certifications, reviews or ratings.

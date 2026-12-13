@@ -2,6 +2,7 @@ import { BY_SLOT, type Product } from '../../data/products';
 import type { Locale } from '../../i18n/locales';
 import { HERO_WORDMARK, type SceneFn } from '../engine';
 import {
+  BASE_OFFSET,
   clamp01,
   FLOOR_Y,
   hexToVec3,
@@ -156,7 +157,9 @@ export function reveal(locale: Locale, product: Product): SceneFn {
     b.a = 1;
     b.reveal = 1;
     // depth of field: the background melts away in the macro, then comes back
-    st.dof = seg(s, 0.24, 0.38) * (1 - seg(s, 0.5, 0.64)) * 0.95 + seg(s, 0.5, 0.58) * (1 - seg(s, 0.64, 0.72)) * 0.45;
+    st.dof =
+      seg(s, 0.24, 0.38) * (1 - seg(s, 0.5, 0.64)) * 0.95 +
+      seg(s, 0.5, 0.58) * (1 - seg(s, 0.64, 0.72)) * 0.45;
     const far = m ? 1.45 : 1;
     const cam = keyframes(s, [
       [0, [0, 0.15, 4.4 * far, 0, -0.3, 0]],
@@ -271,6 +274,25 @@ export function ritual(get: () => { steps: Product[]; tint: string }): SceneFn {
     });
     const rise = seg(c.pr, 0, 0.3);
     const height = (strataHeight(c.mobile) / Math.max(steps.length, 1)) * rise;
+    // Desktop: the chosen packages stand on the strata in the order of the
+    // routine, each above the layer of its own texture. A product removed
+    // from the routine dissolves; one put back dissolves in.
+    if (!c.mobile && steps.length) {
+      st.glb = 1;
+      const gap = 0.46;
+      steps.forEach((p, i) => {
+        const b = bottle(st, p.slot);
+        const x = (i - (steps.length - 1) / 2) * gap;
+        const s = p.slot === 3 ? 0.32 : p.slot === 1 ? 0.36 : 0.33;
+        b.x = x;
+        b.z = 0;
+        b.s = s;
+        b.y = 0.02 + (BASE_OFFSET[p.slot] ?? 0.7) * s - (1 - rise) * 0.4;
+        b.rot = Math.atan2(x, 4) + 0.15;
+        b.a = rise;
+        b.reveal = 1;
+      });
+    }
     steps.forEach((p, i) => {
       st.sH[i] = height;
       st.sC.splice(i * 3, 3, ...hexToVec3(p.tint));
@@ -283,25 +305,40 @@ export function ritual(get: () => { steps: Product[]; tint: string }): SceneFn {
 }
 
 // --- 06 · final touch --------------------------------------------------------
+/** Still-life composition of the range (slot order): position, scale, rise order, turn. */
+const FAMILY = [
+  { x: -0.22, z: 0.32, s: 0.38, order: 1, turn: -0.15 }, // Hydra Serum, forward
+  { x: -0.62, z: -0.5, s: 0.5, order: 0, turn: 0.1 }, // Gentle Cleanser, tall, at the back
+  { x: 0.34, z: -0.08, s: 0.37, order: 2, turn: 0.2 }, // Glow Concentrate
+  { x: 0.66, z: 0.28, s: 0.34, order: 4, turn: -0.1 }, // Daily Moisturizer, low, in front
+  { x: 1.08, z: -0.78, s: 0.42, order: 3, turn: 0.25 }, // Recovery Cream, closing the line
+] as const;
 export const finale: SceneFn = (st, c) => {
   st.glb = 1;
   st.conv = seg(c.pr, 0, 0.45);
   st.flA = seg(c.pr, 0.2, 0.45);
   st.flY = FLOOR_Y;
   st.tilt = 0;
-  setCamera(st, [0, 0.25, c.mobile ? 6.2 : 4.6, 0, -0.1, 0]);
-  BY_SLOT.forEach((_, i) => {
-    const order = [3, 1, 0, 2, 4][i] ?? i;
-    const b = bottle(st, i);
-    const s = 0.4;
-    b.x = (order - 2) * 0.62;
-    b.z = -Math.abs(order - 2) * 0.35;
-    b.s = s;
-    b.y = seatedY(i, s) - (1 - seg(c.pr, 0.3 + order * 0.04, 0.55 + order * 0.04)) * 1.2;
-    b.rot = 0.4 + (order - 2) * 0.3;
+  const camZ = c.mobile ? 6.4 : 4.6;
+  setCamera(st, [0.15, 0.32, camZ, 0.12, -0.18, 0]);
+  // The family, as a still life rather than a shelf: real relative sizes, the
+  // tall pump at the back, the serum forward, the jar low in front, the tube
+  // closing the composition. Each rises from the milk in turn.
+  FAMILY.forEach((f, slot) => {
+    const b = bottle(st, slot);
+    const x = f.x * (c.mobile ? 0.62 : 1);
+    b.x = x;
+    b.z = f.z;
+    b.s = f.s;
+    b.y = seatedY(slot, f.s) - (1 - seg(c.pr, 0.3 + f.order * 0.05, 0.56 + f.order * 0.05)) * 1.2;
+    // label towards the camera, each package a little off-axis
+    b.rot = Math.atan2(x - 0.15, camZ - f.z) + f.turn;
     b.a = 1;
     b.reveal = 1;
   });
+  st.lightA = 0.25;
+  st.dof = 0.25 * seg(c.pr, 0.5, 0.8);
+  if (c.pr > 0.55) st.rip2 = [0.05, 0.1, (c.pr - 0.55) * 14, 0.18];
   if (c.pr < 0.35) return null;
   st.wA = 1;
   return {

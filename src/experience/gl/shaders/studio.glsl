@@ -52,7 +52,7 @@ vec3 poolSimple(vec3 hp, vec3 rd, out vec3 n) {
     vec2 d = hp.xz - bP[i].xz;
     float r = .42 * bP[i].w;
     c *= 1. - .35 * bR[i].y * exp(-dot(d, d) / (r * r));
-    c += exp(-max(footD(hp, i), 0.) * 90.) * .3 * bR[i].y;
+    c += exp(-max(footD(hp, i), 0.) * 90.) * (bHide[i] > .5 ? .16 : .3) * bR[i].y;
   }
   return c;
 }

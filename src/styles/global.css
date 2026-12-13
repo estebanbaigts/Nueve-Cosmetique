@@ -18,7 +18,9 @@
   --ease: cubic-bezier(0.22, 0.9, 0.24, 1.12);
   --visc: cubic-bezier(0.65, 0, 0.2, 1);
   --pad: clamp(16px, 4vw, 56px);
-  --display: 'Fraunces Variable', Fraunces, Georgia, serif;
+  --display: 'Aalto Display', 'Fraunces Variable', Fraunces, Georgia, serif;
+  /* Aalto Display has no italic: italic display lines stay in Fraunces */
+  --display-italic: 'Fraunces Variable', Fraunces, Georgia, serif;
   --text: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
 }
 
@@ -112,6 +114,7 @@ img {
 }
 .i {
   font-style: italic;
+  font-family: var(--display-italic);
 }
 
 .sr {

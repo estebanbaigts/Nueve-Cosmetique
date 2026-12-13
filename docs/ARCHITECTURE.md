@@ -1,6 +1,6 @@
 # Architecture
 
-NUVÉ is a single-page React application. Every picture on the site (matter, bottles, pool, product stills) comes from **one full-screen WebGL2 fragment shader**. The DOM on top of it holds only typography, links, buttons and forms.
+NUVÉ is a single-page React application. The world (matter, pool, strata, type) comes from **one full-screen WebGL2 fragment shader**; the five products are **real 3D models** drawn over it by a three.js layer that shares the same WebGL2 context. The DOM on top holds only typography, links, buttons and forms.
 
 ## Stack
 
@@ -8,12 +8,13 @@ NUVÉ is a single-page React application. Every picture on the site (matter, bot
 | --------- | ------------------------------------------------------------------------- |
 | UI        | React 19.3, React Router 8 (lazy routes), TypeScript 5.9 strict           |
 | Build     | Vite 8; `VITE_BASE` sets the sub-path for GitHub Pages                    |
-| Rendering | Raw WebGL2: one fragment shader, one full-screen triangle, two textures   |
+| Rendering | Raw WebGL2 shader for the world; three.js 0.187 for the product models    |
+| Models    | glTF binary, Meshopt-compressed (`scripts/build-product-models.mjs`)      |
 | Fonts     | Fraunces (variable, SOFT/WONK/opsz axes) and Instrument Sans, self-hosted |
 | Tests     | Vitest + Testing Library (unit), Playwright + axe-core (end-to-end)       |
 | Hosting   | GitHub Pages, built and deployed by `.github/workflows/pages.yml`         |
 
-No Three.js, GSAP or smooth-scroll library. The opening already existed as a hand-written shader; porting it into a scene graph would have changed its look. Signed-distance raymarching renders the five packages, the liquid floor and the refraction in the same pass as the fluid, so glass refracts the type and the matter behind it at no extra cost. Animation is scroll-driven and damped in TypeScript (about 200 lines), which is less than a tween library would add.
+No GSAP or smooth-scroll library. three.js is used only for the product models (see _Product layer_ below), loaded after the opening in its own chunk. The opening already existed as a hand-written shader; porting it into a scene graph would have changed its look. Signed-distance raymarching renders the five packages, the liquid floor and the refraction in the same pass as the fluid, so glass refracts the type and the matter behind it at no extra cost. Animation is scroll-driven and damped in TypeScript (about 200 lines), which is less than a tween library would add.
 
 ## Directory map
 
@@ -93,3 +94,32 @@ The program is linked asynchronously (`KHR_parallel_shader_compile`): the page s
 ## Deployment
 
 On push to `main`: `npm ci`, lint, typecheck, unit tests, `npm run build` with `VITE_BASE=/<repository>/`, `dist/index.html` copied to `dist/404.html` (deep links), upload and deploy to GitHub Pages.
+
+## Product layer (three.js)
+
+Added in December 2026 to replace the raymarched packages with real models (see `docs/PRODUCT_ASSETS.md`).
+
+```
+src/experience/products/
+  assets.ts            the range: file, role → material, label spec, per slot
+  loader.ts            GLTFLoader + MeshoptDecoder, bake to Float32, materials, footprint, label decal
+  materials.ts         glass (clear, frosted, amber, opal), liquids, metals, soft plastics
+  labels.ts            canvas labels projected with DecalGeometry
+  studioEnvironment.ts softbox studio baked to a PMREM environment
+  ProductLayer.ts      renderer sharing the engine's context, backdrop, slots, dissolve
+scripts/build-product-models.mjs  source GLB → public/models/*.glb
+lab.html, src/lab/lab.ts          model comparison lab (development only)
+```
+
+**One context, two renderers.** `new WebGLRenderer({ canvas, context: gl })`. A frame with models:
+
+1. The shader renders the world into an sRGB render target (`SRGB8_ALPHA8`, mipmapped). Slots drawn as models are hidden in the raymarch (`bHide`), but the pool still knows their footprint (`bFoot`) for the meniscus and the contact hole. `lin = 1` converts the shader's sRGB output to linear before the write.
+2. three.js draws that texture as a full-screen background quad (render order −1000), blurred from the mips when the scene asks for depth of field (`dof`).
+3. three.js draws the models with the same camera as the shader (`fov = 2·atan(0.5/focal)`), the same bottle position, scale and turn (`StageState.b`). Glass uses `MeshPhysicalMaterial` transmission; liquids and pipettes are opaque materials that sample the world texture themselves (fake refraction with absorption), because three.js cannot see transmissive objects through a transmissive object.
+4. `renderer.resetState()`, then the raw renderer re-binds its own VAO, program and pixel-store state (`bindState`).
+
+`StageState.glb` (0/1, snapped) says whether a scene wants models. When the layer is not loaded, failed, or `?models=off`, the frame is the single shader pass and the shader draws its own SDF packages: the site never depends on the models.
+
+**Loading.** The layer is imported dynamically after the opening (not during it). The hero model loads first, then the others in sequence; each is compiled (`compileAsync`) before it appears, and appears with a noise dissolve (0.9 s; instant with reduced motion or `snap`). Models and textures are disposed with the layer.
+
+**Quality.** Transmission buffer at full resolution on the high tier, half otherwise. The adaptive render scale applies to both renderers.

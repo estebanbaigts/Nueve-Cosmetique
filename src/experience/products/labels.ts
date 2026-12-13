@@ -9,7 +9,7 @@ import {
   Vector3,
 } from 'three';
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
-import { DISPLAY_FONT, TEXT_FONT } from '../type/typeLayer';
+import { DISPLAY_FONT, DISPLAY_ITALIC_FONT, TEXT_FONT } from '../type/typeLayer';
 
 /**
  * Printed labels.
@@ -29,6 +29,8 @@ export interface LabelSpec {
   /** Opacity of the ink (glass prints are never fully opaque). */
   opacity?: number;
   layout?: 'stack' | 'band';
+  /** Self-illumination of the ink (light inks on dark glass need it to read). */
+  glow?: number;
 }
 
 export interface LabelText {
@@ -39,7 +41,13 @@ export interface LabelText {
 
 const PX_PER_UNIT = 2600;
 
-function tracked(x: CanvasRenderingContext2D, text: string, cx: number, y: number, em: number): void {
+function tracked(
+  x: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  y: number,
+  em: number,
+): void {
   // canvas letterSpacing is not everywhere yet: set the letters one by one
   const size = Number(/(\d+(?:\.\d+)?)px/.exec(x.font)?.[1] ?? 16);
   const gap = size * em;
@@ -82,7 +90,7 @@ export function drawLabel(spec: LabelSpec, text: LabelText): HTMLCanvasElement {
   x.fillRect(W * 0.43, H * 0.33, W * 0.14, Math.max(2, H * 0.004));
   x.globalAlpha = 1;
   // product name, italic display
-  x.font = `italic 300 ${u * 0.125}px ${DISPLAY_FONT}`;
+  x.font = `italic 300 ${u * 0.125}px ${DISPLAY_ITALIC_FONT}`;
   const name = text.name;
   x.textAlign = 'center';
   x.fillText(name, W / 2, H * 0.5);
@@ -119,6 +127,10 @@ export function createLabelMesh(surface: Mesh, spec: LabelSpec, text: LabelText)
     roughness: 0.38,
     metalness: 0,
     clearcoat: 0.2,
+    // printed ink keeps its tone whatever the glass behind it does
+    emissiveMap: tex,
+    emissive: '#ffffff',
+    emissiveIntensity: spec.glow ?? 0.12,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -4,

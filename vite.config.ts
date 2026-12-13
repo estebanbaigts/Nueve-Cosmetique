@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { existsSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -6,6 +7,11 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: process.env.VITE_BASE ?? '/',
   plugins: [react()],
+  define: {
+    // Aalto Display (iFrame Type) is a commercial face: it is used only when a
+    // licensed file has been placed in public/fonts/ (see docs/ASSET_RESEARCH.md).
+    __AALTO_DISPLAY__: JSON.stringify(existsSync('public/fonts/aalto-display.woff2')),
+  },
   css: {
     modules: {
       localsConvention: 'camelCaseOnly',

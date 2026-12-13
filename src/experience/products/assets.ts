@@ -1,12 +1,6 @@
 import type { ProductId } from '../../data/products';
 import type { LabelSpec } from './labels';
-import {
-  glass,
-  liquid,
-  metal,
-  soft,
-  type WorldUniforms,
-} from './materials';
+import { glass, liquid, metal, soft, type WorldUniforms } from './materials';
 import type { Material } from 'three';
 
 /**
@@ -110,7 +104,7 @@ export const PRODUCT_ASSETS: readonly ProductAsset[] = [
       license: CC,
     },
     printOn: 'glass',
-    label: { y: -0.28, width: 0.34, height: 0.46, ink: '#f7ead6', opacity: 0.95 },
+    label: { y: -0.28, width: 0.34, height: 0.46, ink: '#fff6e8', opacity: 1, glow: 0.55 },
     materials: (w) => ({
       glass: glass('amber', w),
       liquid: liquid('oil', w, '#e2b36a'),

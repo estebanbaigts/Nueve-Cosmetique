@@ -37,7 +37,8 @@ function softbox(w: number, h: number, intensity: number, tint: string): Mesh {
   // would print a hard rectangle on the glass.
   const mat = new ShaderMaterial({
     uniforms: { I: { value: intensity }, C: { value: new Color(tint) } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    vertexShader:
+      'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader:
       'uniform float I; uniform vec3 C; varying vec2 vUv; void main(){ vec2 d = abs(vUv - .5) * 2.; float f = (1. - smoothstep(.55, 1., d.x)) * (1. - smoothstep(.75, 1., d.y)); gl_FragColor = vec4(C * I * f, 1.); }',
     side: 2,

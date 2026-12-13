@@ -145,7 +145,10 @@ function addRibs(m: MeshPhysicalMaterial, count: number, depth: number): void {
         '#include <begin_vertex>\n  vRibXZ = position.xz;\n  vRibT = normalize(normalMatrix * vec3(-position.z, 0., position.x) + 1e-6);',
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vRibXZ; varying vec3 vRibT; uniform float uRibN, uRibK;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec2 vRibXZ; varying vec3 vRibT; uniform float uRibN, uRibK;',
+      )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
@@ -238,7 +241,10 @@ export function soft(kind: SoftKind, tint?: string): MeshPhysicalMaterial {
   return m;
 }
 
-const LIQUID: Record<LiquidKind, { tint: string; diffuse: number; refract: number; absorb: number; edge: number }> = {
+const LIQUID: Record<
+  LiquidKind,
+  { tint: string; diffuse: number; refract: number; absorb: number; edge: number }
+> = {
   // aqueous serum: almost invisible, a cool tint gathering at the edges
   water: { tint: '#a9dbdf', diffuse: 0.02, refract: 0.05, absorb: 0.32, edge: 0.55 },
   // cleansing gel: clear, a little denser
@@ -254,7 +260,11 @@ const LIQUID: Record<LiquidKind, { tint: string; diffuse: number; refract: numbe
  * colour is the world behind it, refracted along the normal and tinted by the
  * liquid, plus the reflections of the studio.
  */
-export function liquid(kind: LiquidKind, world: WorldUniforms, tint?: string): MeshPhysicalMaterial {
+export function liquid(
+  kind: LiquidKind,
+  world: WorldUniforms,
+  tint?: string,
+): MeshPhysicalMaterial {
   const spec = LIQUID[kind];
   const t = new Color(tint ?? spec.tint);
   const m = new MeshPhysicalMaterial({
@@ -283,7 +293,10 @@ export function liquid(kind: LiquidKind, world: WorldUniforms, tint?: string): M
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vLiquidUp;')
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vLiquidUp = normalize(objectNormal).y;');
+      .replace(
+        '#include <beginnormal_vertex>',
+        '#include <beginnormal_vertex>\n  vLiquidUp = normalize(objectNormal).y;',
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
