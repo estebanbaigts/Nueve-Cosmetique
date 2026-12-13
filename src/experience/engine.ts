@@ -50,6 +50,8 @@ export interface EngineOptions {
 export const HERO_WORDMARK: TypeSpec = { kind: 'wordmark', sp: 0.02, k: 1 };
 
 const INTRO_END = 3.3;
+/** Longest the opening waits for the Hydra Serum model (ms). */
+const HERO_MODEL_WAIT = 4000;
 const eo = (t: number) => 1 - Math.pow(1 - t, 3);
 const bounce = (t: number) =>
   t < 0.7 ? eo(t / 0.7) : 1 - Math.sin(((t - 0.7) / 0.3) * Math.PI) * 0.06;
@@ -96,6 +98,7 @@ export class Engine {
   private products: ProductLayer | null = null;
   private productsRequested = false;
   private productsFailed = false;
+  private introRequested = 0;
   readonly canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement, options: EngineOptions) {
@@ -194,6 +197,8 @@ export class Engine {
     if (this.reduced || this.introPlayed) return false;
     this.introPlayed = true;
     this.intro = { start: this.last, revealed: false };
+    this.introRequested = this.last;
+    this.requestProducts();
     return true;
   }
 
@@ -372,7 +377,7 @@ export class Engine {
     this.pointer.vx *= 0.9;
     this.pointer.vy *= 0.9;
     const pointer = this.reduced ? { ...this.pointer, vx: 0, vy: 0 } : this.pointer;
-    if (!this.intro) this.requestProducts();
+    this.requestProducts();
     this.pendingDt += dt;
     if (!draw) return;
     const frameDt = this.pendingDt;
@@ -421,10 +426,19 @@ export class Engine {
     if (!this.shownKey) st.wA = 0;
   }
 
+  /** The hero model is loaded, failed, or has kept the opening waiting long enough. */
+  private heroModelSettled(): boolean {
+    if (this.noModels || this.productsFailed) return true;
+    if (this.last - this.introRequested > HERO_MODEL_WAIT) return true;
+    return this.products?.settled(0) ?? false;
+  }
+
   /** The opening, with the timings of the approved prototype. */
   private introStep(et: number, st: StageState, mobile: boolean): void {
-    if (!this.fontsReady && this.intro) {
-      // The timeline waits for the display face: the word must never appear in a fallback font.
+    if (this.intro && (!this.fontsReady || !this.heroModelSettled())) {
+      // The timeline waits for the display face (the word must never appear in a
+      // fallback font) and for the real Hydra Serum model, so the dropper of the
+      // opening is the product itself; after a few seconds it goes on without it.
       this.intro.start = this.last;
       et = 0;
     }

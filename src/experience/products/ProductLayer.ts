@@ -51,6 +51,8 @@ interface Slot {
   holder: Group;
   loading: boolean;
   since: number;
+  /** A load was attempted (and is over when loading is false). */
+  tried: boolean;
 }
 
 export interface ProductLayerOptions {
@@ -138,7 +140,7 @@ export class ProductLayer {
       const holder = new Group();
       holder.visible = false;
       this.scene.add(holder);
-      return { asset, model: null, holder, loading: false, since: 0 };
+      return { asset, model: null, holder, loading: false, tried: false, since: 0 };
     }).sort((a, b) => a.asset.slot - b.asset.slot);
     r.resetState();
   }
@@ -158,6 +160,7 @@ export class ProductLayer {
   private async load(slot: Slot): Promise<void> {
     if (slot.loading || slot.model || this.disposed) return;
     slot.loading = true;
+    slot.tried = true;
     try {
       await fetchModel(slot.asset);
       const model = await loadProductModel(slot.asset, { world: this.world });
@@ -184,6 +187,12 @@ export class ProductLayer {
     } finally {
       slot.loading = false;
     }
+  }
+
+  /** Is the model of this slot loaded (or out of reach: the raymarched package stays)? */
+  settled(slot: number): boolean {
+    const s = this.slots.find((x) => x.asset.slot === slot);
+    return !s || s.model !== null || (!s.loading && s.tried);
   }
 
   get readyCount(): number {

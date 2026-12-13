@@ -107,8 +107,9 @@ export const opening: SceneFn = (st, c) => {
   b.rot = 0.35;
   b.a = 1 - seg(c.pr, 0.45, 0.6);
   b.reveal = 1;
-  // after the opening the dropper is the real model; during it, the prototype's raymarched one
-  st.glb = c.intro ? 0 : 1;
+  // the dropper is the real Hydra Serum model from the first frame it is loaded
+  // (the raymarched package only stands in if the model is not there)
+  st.glb = 1;
   st.tilt = 1 - sink;
   st.bub = 0.15;
   setCamera(st, keyframes(gaze, [[0, heroCam], [1, [...(m ? MATTER_CAM_MOBILE : MATTER_CAM)]]]));

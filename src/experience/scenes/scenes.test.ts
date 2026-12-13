@@ -45,12 +45,13 @@ describe('opening', () => {
     expect(st.bottles[0]).toMatchObject({ x: 0, s: 0.6, a: 1, reveal: 1 });
     expect(st.camP).toEqual([0, 0, 4]);
     expect(st.camF).toBe(2.4);
-    expect(st.glb).toBe(0);
+    // the real Hydra Serum model, during the opening too
+    expect(st.glb).toBe(1);
     const m = defaultStage();
     opening(m, ctx(0, true));
     expect(m.bottles[0]?.s).toBe(0.42);
   });
-  it('stands the dropper on the water and uses the real model after the opening', () => {
+  it('stands the dropper on the water', () => {
     const st = defaultStage();
     opening(st, ctx(0));
     const b = st.bottles[0];
