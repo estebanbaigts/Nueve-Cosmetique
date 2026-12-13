@@ -1,0 +1,280 @@
+import {
+  DirectionalLight,
+  Group,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Mesh,
+  PlaneGeometry,
+  ShaderMaterial,
+  NeutralToneMapping,
+  PerspectiveCamera,
+  Plane,
+  Scene,
+  SRGBColorSpace,
+  type Texture,
+  Vector3,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
+import type { QualityTier } from '../gl/quality';
+import type { StageState } from '../stage/stage';
+import { PRODUCT_ASSETS, type ProductAsset } from './assets';
+import { fetchModel, loadProductModel, type ProductModel } from './loader';
+import { createWorldUniforms, type WorldUniforms } from './materials';
+import { createStudioEnvironment } from './studioEnvironment';
+
+/**
+ * The product layer: the five NUVÉ packages as real 3D models, drawn with
+ * three.js in the same WebGL2 context as the shader world.
+ *
+ * Each frame where the scene shows products, the engine first renders the
+ * shader world (fluid, milk pool, type) into `backdrop`, an sRGB target, with
+ * the packages left out. three.js then draws that picture as the scene
+ * background and the models over it, with the camera and the transforms of
+ * the same StageState. Glass refracts the backdrop (three's transmission
+ * pass), liquids sample it directly (see materials.ts), and the contact
+ * shadows and ripples of the pool are still computed by the shader from the
+ * package positions, so the models sit in the milk.
+ *
+ * The layer is loaded after the opening (dynamic import). Until a model has
+ * arrived, its slot keeps the raymarched package; when it arrives it
+ * dissolves in.
+ */
+const SWAP_IN = 0.9; // seconds of the dissolve when a model replaces the raymarched package
+
+interface Slot {
+  asset: ProductAsset;
+  model: ProductModel | null;
+  holder: Group;
+  loading: boolean;
+  since: number;
+}
+
+export interface ProductLayerOptions {
+  tier: QualityTier;
+  /** Models appear at once instead of dissolving in (screenshots, packshots). */
+  instant?: boolean;
+}
+
+export class ProductLayer {
+  readonly three: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(30, 1, 0.05, 60);
+  private readonly backdrop: WebGLRenderTarget;
+  private readonly world: WorldUniforms = createWorldUniforms();
+  private readonly env: Texture;
+  private readonly rim = new DirectionalLight('#ffe6c8', 0);
+  private readonly floor = new Plane(new Vector3(0, 1, 0), 10);
+  private readonly slots: Slot[];
+  private readonly hide = new Float32Array(5);
+  /** Base radius of each slot's model (local units), for the pool shader. */
+  readonly footprints = new Float32Array(5);
+  private readonly background: Mesh<PlaneGeometry, ShaderMaterial>;
+  private framebuffer: WebGLFramebuffer | null = null;
+  private clock = 0;
+  private disposed = false;
+  private readonly instant: boolean;
+
+  constructor(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, options: ProductLayerOptions) {
+    this.instant = options.instant ?? false;
+    this.three = new WebGLRenderer({ canvas, context: gl, antialias: false });
+    const r = this.three;
+    r.autoClear = true;
+    r.outputColorSpace = SRGBColorSpace;
+    r.toneMapping = NeutralToneMapping;
+    r.toneMappingExposure = 1;
+    r.localClippingEnabled = true;
+    r.setPixelRatio(1);
+    // The transmission pass is the costliest part: half resolution below the high tier.
+    r.transmissionResolutionScale = options.tier === 'high' ? 1 : 0.5;
+    this.backdrop = new WebGLRenderTarget(1, 1, {
+      colorSpace: SRGBColorSpace,
+      depthBuffer: false,
+      minFilter: LinearMipmapLinearFilter,
+      magFilter: LinearFilter,
+      // the mip chain is built by hand after the shader pass (depth of field)
+      generateMipmaps: true,
+    });
+    this.world.texture.value = this.backdrop.texture;
+    // The backdrop is a full-screen quad rather than scene.background: it can be
+    // softened for the depth of field, and it is part of what glass refracts.
+    this.background = new Mesh(
+      new PlaneGeometry(2, 2),
+      new ShaderMaterial({
+        uniforms: { map: this.world.texture, uBlur: this.world.blur, uRes: this.world.resolution },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, .9999, 1.); }',
+        fragmentShader: `uniform sampler2D map; uniform float uBlur; uniform vec2 uRes; varying vec2 vUv;
+          void main(){
+            vec3 c;
+            if (uBlur < .02) c = texture2D(map, vUv).rgb;
+            else {
+              // a few taps at a coarser level of the mip chain: a soft, round bokeh
+              float lod = uBlur * 3.2;
+              vec2 r = exp2(lod) * 1.2 / uRes;
+              c = textureLod(map, vUv, lod).rgb * .28;
+              c += textureLod(map, vUv + vec2(r.x, r.y * .4), lod).rgb * .18;
+              c += textureLod(map, vUv + vec2(-r.x * .4, r.y), lod).rgb * .18;
+              c += textureLod(map, vUv + vec2(-r.x, -r.y * .4), lod).rgb * .18;
+              c += textureLod(map, vUv + vec2(r.x * .4, -r.y), lod).rgb * .18;
+            }
+            gl_FragColor = vec4(c, 1.);
+            #include <colorspace_fragment>
+          }`,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    this.background.frustumCulled = false;
+    this.background.renderOrder = -1000;
+    this.scene.add(this.background);
+    this.env = createStudioEnvironment(r);
+    this.scene.environment = this.env;
+    this.rim.position.set(0, 2, -4);
+    this.scene.add(this.rim);
+    this.slots = PRODUCT_ASSETS.map((asset) => {
+      const holder = new Group();
+      holder.visible = false;
+      this.scene.add(holder);
+      return { asset, model: null, holder, loading: false, since: 0 };
+    }).sort((a, b) => a.asset.slot - b.asset.slot);
+    r.resetState();
+  }
+
+  /** Starts downloading the models, `first` (a slot) before the others. */
+  preload(first = 0): void {
+    const order = [...this.slots].sort((a, b) => (a.asset.slot === first ? -1 : b.asset.slot === first ? 1 : 0));
+    // one after the other: the hero arrives first and the network is never saturated
+    void order.reduce<Promise<unknown>>(
+      (chain, slot) => chain.then(() => this.load(slot)),
+      Promise.resolve(),
+    );
+  }
+
+  private async load(slot: Slot): Promise<void> {
+    if (slot.loading || slot.model || this.disposed) return;
+    slot.loading = true;
+    try {
+      await fetchModel(slot.asset);
+      const model = await loadProductModel(slot.asset, { world: this.world });
+      if (this.disposed) {
+        model.dispose();
+        return;
+      }
+      model.root.traverse((o) => {
+        const m = (o as { material?: { clippingPlanes: Plane[] | null } }).material;
+        if (m) m.clippingPlanes = [this.floor];
+      });
+      // compile now rather than on the first visible frame
+      slot.holder.add(model.root);
+      slot.holder.visible = true;
+      await this.three.compileAsync(this.scene, this.camera).catch(() => undefined);
+      slot.holder.visible = false;
+      this.three.resetState();
+      slot.model = model;
+      slot.since = this.clock;
+      this.footprints[slot.asset.slot] = model.footprint;
+    } catch (error) {
+      // the raymarched package stays in place
+      console.warn(`NUVÉ: model ${slot.asset.product} unavailable`, error);
+    } finally {
+      slot.loading = false;
+    }
+  }
+
+  get readyCount(): number {
+    return this.slots.filter((s) => s.model).length;
+  }
+
+  /** Does this frame show at least one real model? */
+  active(st: StageState): boolean {
+    if (st.glb < 0.5) return false;
+    return this.slots.some((s) => s.model && (st.bottles[s.asset.slot]?.a ?? 0) > 0.003);
+  }
+
+  /** Slots the shader must leave out (their model is drawn here). */
+  hiddenSlots(st: StageState): Float32Array {
+    for (const s of this.slots) this.hide[s.asset.slot] = st.glb > 0.5 && s.model ? 1 : 0;
+    return this.hide;
+  }
+
+  get backdropTarget(): WebGLFramebuffer | null {
+    return this.framebuffer;
+  }
+
+  setSize(width: number, height: number): void {
+    const r = this.three;
+    r.setSize(width, height, false);
+    this.backdrop.setSize(width, height);
+    this.world.resolution.value.set(width, height);
+    // make three allocate the target, then hand its framebuffer to the shader pass
+    r.setRenderTarget(this.backdrop);
+    r.setRenderTarget(null);
+    const props = r.properties.get(this.backdrop) as { __webglFramebuffer?: WebGLFramebuffer };
+    this.framebuffer = props.__webglFramebuffer ?? null;
+    this.camera.aspect = width / Math.max(height, 1);
+    r.resetState();
+  }
+
+  /** Draws the models over the backdrop (call right after the shader pass). */
+  render(st: StageState, time: number, dt: number): void {
+    const r = this.three;
+    r.resetState();
+    this.clock += dt;
+    this.world.time.value = time;
+    this.world.back.value = st.back;
+    this.world.blur.value = st.dof;
+    if (st.dof > 0.02) {
+      // build the mip chain of the backdrop the shader just drew
+      const gl = r.getContext();
+      const tex = (r.properties.get(this.backdrop.texture) as { __webglTexture?: WebGLTexture })
+        .__webglTexture;
+      if (tex) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+      }
+    }
+    // the shader camera: focal length camF over a screen one unit tall
+    const cam = this.camera;
+    cam.fov = (2 * Math.atan(0.5 / Math.max(st.camF, 0.1)) * 180) / Math.PI;
+    cam.position.set(st.camP[0], st.camP[1], st.camP[2]);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(st.camT[0], st.camT[1], st.camT[2]);
+    cam.updateProjectionMatrix();
+
+    // below the milk surface the packages are cut (they emerge from the pool)
+    this.floor.constant = st.flA > 0.5 ? -st.flY : 50;
+    // the studio turns with the light of the scene; a warm rim for backlit moments
+    this.scene.environmentRotation.set(0, -st.lightA, 0);
+    this.scene.environmentIntensity = 1 - 0.3 * st.deep;
+    this.rim.intensity = st.back * 2.5;
+
+    for (const s of this.slots) {
+      const b = st.bottles[s.asset.slot];
+      const m = s.model;
+      if (!b || !m || st.glb < 0.5 || b.a < 0.003) {
+        s.holder.visible = false;
+        continue;
+      }
+      s.holder.visible = true;
+      s.holder.position.set(b.x, b.y, b.z);
+      s.holder.scale.setScalar(Math.max(b.s, 1e-3));
+      s.holder.rotation.set(0, -b.rot, 0);
+      const swap = this.instant ? 1 : Math.min(1, (this.clock - s.since) / SWAP_IN);
+      m.reveal.value = Math.min(b.reveal, b.a, swap * swap * (3 - 2 * swap));
+    }
+    r.setRenderTarget(null);
+    r.render(this.scene, cam);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    for (const s of this.slots) s.model?.dispose();
+    this.backdrop.dispose();
+    this.background.geometry.dispose();
+    this.background.material.dispose();
+    this.env.dispose();
+    this.three.dispose();
+  }
+}
