@@ -47,6 +47,9 @@ uniform vec4 bP[NB];     // world position xyz, scale
 uniform vec4 bR[NB];     // rotation y, alpha, reveal, type
 uniform vec3 bL[NB];     // liquid / material tint
 uniform vec4 dropW;      // falling serum drop in world space (xyz, radius)
+uniform float bHide[NB]; // 1 = the slot is drawn by the product layer (real model): not raymarched
+uniform float bFoot[NB]; // radius of the real model's base (local units), for the pool
+uniform float lin;       // 1 = write linear colour (the picture becomes the backdrop of the product layer)
 
 out vec4 o;
 

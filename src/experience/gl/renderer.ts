@@ -62,6 +62,9 @@ const UNIFORMS = [
   'bR',
   'bL',
   'dropW',
+  'bHide',
+  'bFoot',
+  'lin',
 ] as const;
 type UniformName = (typeof UNIFORMS)[number];
 
@@ -99,6 +102,25 @@ function texture(gl: WebGL2RenderingContext): WebGLTexture {
   return tex;
 }
 
+/** Where and how a frame of the shader is drawn. */
+export interface RenderPass {
+  /** null = the canvas; otherwise the product layer's backdrop target. */
+  target: WebGLFramebuffer | null;
+  /** Write linear colour (for an sRGB target). */
+  linear: boolean;
+  /** Per slot: 1 = drawn by the product layer, not raymarched. */
+  hide: Float32Array;
+  /** Per slot: base radius of the real model (local units). */
+  foot: Float32Array;
+}
+
+export const SCREEN_PASS: RenderPass = {
+  target: null,
+  linear: false,
+  hide: new Float32Array(5),
+  foot: new Float32Array(5),
+};
+
 export interface PointerState {
   x: number;
   y: number;
@@ -114,6 +136,7 @@ export class Renderer {
   private readonly typeTex: WebGLTexture;
   private readonly labelTex: WebGLTexture;
   private readonly buffer: WebGLBuffer;
+  private readonly vao: WebGLVertexArrayObject;
   private readonly bp = new Float32Array(20);
   private readonly br = new Float32Array(20);
   private readonly bl = new Float32Array(15);
@@ -160,6 +183,11 @@ export class Renderer {
     const buffer = gl.createBuffer();
     if (!buffer) throw new Error('Cannot create buffer');
     this.buffer = buffer;
+    // An own vertex array: the product layer (three.js) shares this context and binds its own.
+    const vao = gl.createVertexArray();
+    if (!vao) throw new Error('Cannot create vertex array');
+    this.vao = vao;
+    gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   }
@@ -181,12 +209,15 @@ export class Renderer {
     }
     this.linked = true;
     gl.useProgram(program);
+    gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     const attr = gl.getAttribLocation(program, 'a');
     gl.enableVertexAttribArray(attr);
     gl.vertexAttribPointer(attr, 2, gl.FLOAT, false, 0, 0);
     for (const name of UNIFORMS) {
-      const arrayName = ['sH', 'sC', 'sK', 'bP', 'bR', 'bL'].includes(name) ? `${name}[0]` : name;
+      const arrayName = ['sH', 'sC', 'sK', 'bP', 'bR', 'bL', 'bHide', 'bFoot'].includes(name)
+        ? `${name}[0]`
+        : name;
       this.loc.set(name, gl.getUniformLocation(program, arrayName));
     }
     gl.uniform1i(this.u('W'), 0);
@@ -206,8 +237,40 @@ export class Renderer {
     this.gl.viewport(0, 0, width, height);
   }
 
+  /**
+   * Restores the state this program draws with. The context is shared with the
+   * product layer (three.js), which changes programs, textures, blending and
+   * pixel-store flags between our frames.
+   */
+  private bindState(target: WebGLFramebuffer | null): void {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.useProgram(this.program);
+    gl.bindVertexArray(this.vao);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.STENCIL_TEST);
+    gl.colorMask(true, true, true, true);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.labelTex);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.typeTex);
+  }
+
+  private pixelStore(): void {
+    const gl = this.gl;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+  }
+
   uploadType(source: HTMLCanvasElement): void {
     const gl = this.gl;
+    this.pixelStore();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.typeTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -215,14 +278,25 @@ export class Renderer {
 
   uploadLabels(source: HTMLCanvasElement): void {
     const gl = this.gl;
+    this.pixelStore();
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.labelTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  render(st: StageState, time: number, pointer: PointerState, cssHeight: number): void {
+  render(
+    st: StageState,
+    time: number,
+    pointer: PointerState,
+    cssHeight: number,
+    pass: RenderPass = SCREEN_PASS,
+  ): void {
     const gl = this.gl;
+    this.bindState(pass.target);
+    gl.uniform1f(this.u('lin'), pass.linear ? 1 : 0);
+    gl.uniform1fv(this.u('bHide'), pass.hide);
+    gl.uniform1fv(this.u('bFoot'), pass.foot);
     const f1 = (n: UniformName, v: number) => gl.uniform1f(this.u(n), v);
     const f3 = (n: UniformName, v: readonly number[]) =>
       gl.uniform3f(this.u(n), v[0] ?? 0, v[1] ?? 0, v[2] ?? 0);
@@ -278,6 +352,7 @@ export class Renderer {
     gl.deleteTexture(this.typeTex);
     gl.deleteTexture(this.labelTex);
     gl.deleteBuffer(this.buffer);
+    gl.deleteVertexArray(this.vao);
     gl.deleteProgram(this.program);
     // The context is not force-lost: the same canvas is reused when React remounts the provider.
   }

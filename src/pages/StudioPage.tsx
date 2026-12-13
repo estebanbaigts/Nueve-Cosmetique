@@ -8,7 +8,7 @@ import { useScene } from '../experience/useScene';
 
 declare global {
   interface Window {
-    __studio?: { frames: () => number; fonts: () => boolean };
+    __studio?: { frames: () => number; fonts: () => boolean; models: () => number };
   }
 }
 
@@ -28,7 +28,11 @@ export function StudioPage() {
 
   useEffect(() => {
     if (!engine) return;
-    window.__studio = { frames: () => engine.frameCount, fonts: () => engine.hasFonts };
+    window.__studio = {
+      frames: () => engine.frameCount,
+      fonts: () => engine.hasFonts,
+      models: () => engine.modelsReady,
+    };
   }, [engine]);
 
   return <main ref={ref} className="studio" />;

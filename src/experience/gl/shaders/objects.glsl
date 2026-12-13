@@ -107,7 +107,7 @@ float marchAll(vec3 ro, vec3 rd, float tmax, out int hi) {
   float best = tmax;
   hi = -1;
   for (int i = 0; i < NB; i++) {
-    if (bR[i].y < .003) continue;
+    if (bR[i].y < .003 || bHide[i] > .5) continue;
     float s = bP[i].w;
     vec3 oc = ro - bP[i].xyz;
     float b = dot(oc, rd), c = dot(oc, oc) - s * s, h = b * b - c;

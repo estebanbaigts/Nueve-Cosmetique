@@ -10,13 +10,20 @@ float strip(vec3 rf) {
          .6 * smoothstep(.05, 0., abs(rf.x + .6) - .04) * smoothstep(-.5, .2, rf.y) + .25 * smoothstep(.4, 1., rf.y);
 }
 
+// Distance from the pool point to the package footprint. For a slot drawn by
+// the product layer the real model's base is a disc of radius bFoot (local units).
+float footD(vec3 hp, int i) {
+  if (bHide[i] > .5) return length(hp.xz - bP[i].xz) - bFoot[i] * bP[i].w;
+  return mapI(hp, i);
+}
+
 vec3 poolNormal(vec3 hp) {
   vec2 x = hp.xz, g = vec2(0);
   g += .025 * vec2(cos(x.x * 3.1 + T * .7), cos(x.y * 4.3 - T * .5));
   g += .012 * vec2(cos(x.y * 7. + x.x * 2. + T), cos(x.x * 6. - T * 1.3));
   for (int i = 0; i < NB; i++) {
     if (bR[i].y < .01) continue;
-    float d = max(mapI(hp, i), 0.);
+    float d = max(footD(hp, i), 0.);
     vec2 dir = normalize(x - bP[i].xz + 1e-4);
     g += dir * cos(d * 55. - T * 4.) * exp(-d * 7.) * .05 * bR[i].y;
   }
@@ -45,7 +52,7 @@ vec3 poolSimple(vec3 hp, vec3 rd, out vec3 n) {
     vec2 d = hp.xz - bP[i].xz;
     float r = .42 * bP[i].w;
     c *= 1. - .35 * bR[i].y * exp(-dot(d, d) / (r * r));
-    c += exp(-max(mapI(hp, i), 0.) * 90.) * .3 * bR[i].y;
+    c += exp(-max(footD(hp, i), 0.) * 90.) * .3 * bR[i].y;
   }
   return c;
 }

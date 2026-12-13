@@ -37,6 +37,7 @@ export function ExperienceProvider({ children, quality, preserve }: Props) {
         reduced,
         quality: quality ?? qualityFromQuery(window.location.search),
         snap: new URLSearchParams(window.location.search).has('snap'),
+        noModels: new URLSearchParams(window.location.search).get('models') === 'off',
         preserve: preserve ?? new URLSearchParams(window.location.search).has('studio'),
       });
     } catch (error) {
@@ -61,6 +62,14 @@ export function ExperienceProvider({ children, quality, preserve }: Props) {
     e.onIntroReveal = () => setIntro('revealed');
     e.onIntroEnd = () => setIntro('done');
     e.start();
+    if (import.meta.env.DEV) {
+      // for the screenshot scripts: frames drawn and models ready
+      (window as unknown as { __nuve: unknown }).__nuve = {
+        frames: () => e.frameCount,
+        models: () => e.modelsReady,
+        foot: () => e.footprints,
+      };
+    }
     let alive = true;
     void loadFonts().then(() => {
       if (alive) e.fontsLoaded();

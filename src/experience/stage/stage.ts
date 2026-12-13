@@ -51,6 +51,13 @@ export interface StageState {
   dropW: Vec4;
   /** Vertical offset of the type layer, in CSS pixels. */
   S: number;
+  /**
+   * 1 = the packages are the real 3D models of the product layer (studio
+   * scenes); 0 = the raymarched packages (the opening keeps its dropper).
+   */
+  glb: number;
+  /** Depth of field of the product layer: 0 sharp backdrop → 1 very soft. */
+  dof: number;
 }
 
 /** Text drawn in the type layer. */
@@ -114,6 +121,8 @@ export function defaultStage(): StageState {
     bottles: Array.from({ length: SLOT_COUNT }, hiddenBottle),
     dropW: [0, 0, 0, 0],
     S: 0,
+    glb: 0,
+    dof: 0,
   };
 }
 
@@ -122,7 +131,7 @@ export function seatedY(slot: number, scale: number, floor = FLOOR_Y): number {
   return floor + (BASE_OFFSET[slot] ?? 0.7) * scale;
 }
 
-const SNAP = new Set<keyof StageState>(['curtain', 'rip', 'rip2', 'drop', 'dropW', 'S', 'WR']);
+const SNAP = new Set<keyof StageState>(['curtain', 'rip', 'rip2', 'drop', 'dropW', 'S', 'WR', 'glb']);
 
 function dampArray(cur: number[], tgt: readonly number[], k: number): void {
   for (let i = 0; i < cur.length; i++) {

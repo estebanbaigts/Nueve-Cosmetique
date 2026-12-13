@@ -1,6 +1,7 @@
 import { BY_SLOT } from '../data/products';
 import { AdaptiveScale, pickQuality, type QualityProfile } from './gl/quality';
-import { Renderer, type PointerState } from './gl/renderer';
+import { Renderer, SCREEN_PASS, type PointerState } from './gl/renderer';
+import type { ProductLayer } from './products/ProductLayer';
 import {
   clamp01,
   copyStage,
@@ -40,6 +41,8 @@ export interface EngineOptions {
   preserve?: boolean;
   /** No damping, instant type changes: screenshots show each scene's target. */
   snap?: boolean;
+  /** Keep the raymarched packages (no 3D models): `?models=off`. */
+  noModels?: boolean;
 }
 
 export const HERO_WORDMARK: TypeSpec = { kind: 'wordmark', sp: 0.02, k: 1 };
@@ -87,12 +90,17 @@ export class Engine {
 
   private readonly reduced: boolean;
   private readonly snap: boolean;
+  private readonly noModels: boolean;
+  private products: ProductLayer | null = null;
+  private productsRequested = false;
+  private productsFailed = false;
   readonly canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement, options: EngineOptions) {
     this.canvas = canvas;
     this.reduced = options.reduced;
     this.snap = options.snap ?? false;
+    this.noModels = options.noModels ?? false;
     this.quality =
       options.quality ??
       pickQuality(
@@ -127,6 +135,38 @@ export class Engine {
   }
   get renderScale() {
     return this.adaptive.scale;
+  }
+  /** Number of real product models ready to be drawn (0 until the layer has loaded them). */
+  get modelsReady() {
+    return this.products?.readyCount ?? 0;
+  }
+  /** Base radii of the loaded models (diagnostics). */
+  get footprints(): number[] {
+    return Array.from(this.products?.footprints ?? []);
+  }
+
+  /**
+   * Loads the product layer (three.js and the models) once the opening is done,
+   * so the first seconds stay as light as before. Failures leave the raymarched
+   * packages in place.
+   */
+  private requestProducts(): void {
+    if (this.productsRequested || this.noModels) return;
+    this.productsRequested = true;
+    void import('./products/ProductLayer')
+      .then(({ ProductLayer }) => {
+        const layer = new ProductLayer(this.renderer.gl, this.canvas, {
+          tier: this.quality.tier,
+          instant: this.snap || this.reduced,
+        });
+        this.products = layer;
+        this.resize();
+        layer.preload(0);
+      })
+      .catch((error: unknown) => {
+        this.productsFailed = true;
+        console.warn('NUVÉ: product layer unavailable, keeping the raymarched packages', error);
+      });
   }
 
   register(el: HTMLElement, fn: () => SceneFn, page = false): () => void {
@@ -193,6 +233,8 @@ export class Engine {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('pointermove', this.onPointer);
+    this.products?.dispose();
+    this.products = null;
     this.renderer.dispose();
   }
 
@@ -216,6 +258,7 @@ export class Engine {
     const w = Math.max(1, Math.round(window.innerWidth * dpr));
     const h = Math.max(1, Math.round(window.innerHeight * dpr));
     this.renderer.setSize(w, h);
+    this.products?.setSize(w, h);
     this.type.resize(w, h);
     this.redrawType(this.shownSpec);
   }
@@ -305,7 +348,25 @@ export class Engine {
     this.pointer.vx *= 0.9;
     this.pointer.vy *= 0.9;
     const pointer = this.reduced ? { ...this.pointer, vx: 0, vy: 0 } : this.pointer;
-    this.renderer.render(st, this.time, pointer, window.innerHeight);
+    if (!this.intro) this.requestProducts();
+    const layer = this.productsFailed ? null : this.products;
+    if (layer?.active(st) && layer.backdropTarget) {
+      try {
+        this.renderer.render(st, this.time, pointer, window.innerHeight, {
+          target: layer.backdropTarget,
+          linear: true,
+          hide: layer.hiddenSlots(st),
+          foot: layer.footprints,
+        });
+        layer.render(st, this.time, dt);
+      } catch (error) {
+        this.productsFailed = true;
+        console.warn('NUVÉ: product layer failed, keeping the raymarched packages', error);
+        this.renderer.render(st, this.time, pointer, window.innerHeight, SCREEN_PASS);
+      }
+    } else {
+      this.renderer.render(st, this.time, pointer, window.innerHeight, SCREEN_PASS);
+    }
     this.frames += 1;
     if (this.adaptive.sample(dt)) this.resize();
   }

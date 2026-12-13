@@ -68,5 +68,10 @@ void main() {
 
   c = sheet(c, p);
   c += (h21(fc + fract(T * 7.) * 91.) - .5) * .02 * grain;
+  if (lin > .5) {
+    // sRGB → linear: the product layer stores the picture in an sRGB target and composes in linear light
+    c = clamp(c, 0., 1.);
+    c = mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c));
+  }
   o = vec4(c, 1);
 }

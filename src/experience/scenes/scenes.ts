@@ -36,6 +36,7 @@ function setCamera(st: StageState, v: readonly number[]): void {
 }
 
 function studio(st: StageState, tint: string, amount = 0.3): void {
+  st.glb = 1;
   st.flA = 1;
   st.flY = FLOOR_Y;
   st.tilt = 0;
@@ -140,9 +141,22 @@ export function reveal(locale: Locale, product: Product): SceneFn {
     b.z = 0;
     b.s = sc;
     b.y = seatedY(product.slot, sc) - (1 - e) * 1.5 * sc;
-    b.rot = 0.4 + s * 3.2;
+    // A partial turn with an intention: the label comes round to face the
+    // camera for the macro, turns towards the light for the backlit beat, and
+    // settles in front for the name and the price.
+    b.rot =
+      keyframes(s, [
+        [0, [-1.3]],
+        [0.2, [-0.55]],
+        [0.4, [-0.12]],
+        [0.56, [0.7]],
+        [0.72, [0.12]],
+        [1, [0]],
+      ])[0] ?? 0;
     b.a = 1;
     b.reveal = 1;
+    // depth of field: the background melts away in the macro, then comes back
+    st.dof = seg(s, 0.24, 0.38) * (1 - seg(s, 0.5, 0.64)) * 0.95 + seg(s, 0.5, 0.58) * (1 - seg(s, 0.64, 0.72)) * 0.45;
     const far = m ? 1.45 : 1;
     const cam = keyframes(s, [
       [0, [0, 0.15, 4.4 * far, 0, -0.3, 0]],
@@ -270,6 +284,7 @@ export function ritual(get: () => { steps: Product[]; tint: string }): SceneFn {
 
 // --- 06 · final touch --------------------------------------------------------
 export const finale: SceneFn = (st, c) => {
+  st.glb = 1;
   st.conv = seg(c.pr, 0, 0.45);
   st.flA = seg(c.pr, 0.2, 0.45);
   st.flY = FLOOR_Y;
@@ -371,6 +386,7 @@ export function packshot(product: Product, view: PackshotView): SceneFn {
       st.back = preset?.back ?? 0;
       st.deep = (preset?.deep ?? 0) * 0.6;
     } else if (view === 'macro') {
+      st.dof = 0.75;
       const y = b.y + (MACRO_Y[product.slot] ?? 0) * s;
       st.camP = [0.45, y + 0.12, 1.05];
       st.camT = [0, y - 0.04, 0];
