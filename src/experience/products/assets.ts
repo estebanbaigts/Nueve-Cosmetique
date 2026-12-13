@@ -88,7 +88,8 @@ export const PRODUCT_ASSETS: readonly ProductAsset[] = [
     materials: (w) => ({
       glass: glass('frosted', w),
       liquid: liquid('gel', w, '#dde6ee'),
-      pump: metal('brushed', 90),
+      // ribbed collar ring only: the stem and the actuator stay smooth
+      pump: metal('brushed', 90, 0.215),
       dip: soft('milkPlastic'),
     }),
   },
@@ -104,7 +105,7 @@ export const PRODUCT_ASSETS: readonly ProductAsset[] = [
       license: CC,
     },
     printOn: 'glass',
-    label: { y: -0.28, width: 0.34, height: 0.46, ink: '#fff6e8', opacity: 1, glow: 0.55 },
+    label: { y: -0.28, width: 0.34, height: 0.46, ink: '#fff6e8', opacity: 1, glow: 0.8 },
     materials: (w) => ({
       glass: glass('amber', w),
       liquid: liquid('oil', w, '#e2b36a'),

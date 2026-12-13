@@ -134,10 +134,11 @@ export function glass(kind: GlassKind, world?: WorldUniforms): MeshPhysicalMater
  * Fine vertical ribs around the package axis (a knurled collar, a ribbed pump
  * ring), as a normal perturbation: the source parts are smooth.
  */
-function addRibs(m: MeshPhysicalMaterial, count: number, depth: number): void {
+function addRibs(m: MeshPhysicalMaterial, count: number, depth: number, minR: number): void {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRibN = { value: count };
     shader.uniforms.uRibK = { value: depth };
+    shader.uniforms.uRibR = { value: minR };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vRibXZ; varying vec3 vRibT;')
       .replace(
@@ -147,7 +148,7 @@ function addRibs(m: MeshPhysicalMaterial, count: number, depth: number): void {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec2 vRibXZ; varying vec3 vRibT; uniform float uRibN, uRibK;',
+        '#include <common>\nvarying vec2 vRibXZ; varying vec3 vRibT; uniform float uRibN, uRibK, uRibR;',
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -155,18 +156,21 @@ function addRibs(m: MeshPhysicalMaterial, count: number, depth: number): void {
   {
     float a = atan(vRibXZ.y, vRibXZ.x) * uRibN;
     // only on the side wall, not on the flat top
-    float side = 1. - abs(dot(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz)));
+    float side = smoothstep(.8, .97, 1. - abs(dot(normal, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz))));
+    // and only on the wide rings (a collar), not on a thin stem
+    side *= step(uRibR, length(vRibXZ));
     normal = normalize(normal + normalize(vRibT) * sin(a) * uRibK * side);
   }`,
       );
   };
-  m.customProgramCacheKey = () => `nv-ribs-${count}`;
+  m.customProgramCacheKey = () => `nv-ribs-${count}-${minR}`;
 }
 
-export function metal(kind: MetalKind, ribs = 0): MeshPhysicalMaterial {
+/** `ribs`: knurl count around the axis; `ribMinR`: no ribs closer to the axis than this (model units). */
+export function metal(kind: MetalKind, ribs = 0, ribMinR = 0): MeshPhysicalMaterial {
   const m = new MeshPhysicalMaterial({ metalness: 1, roughness: 0.2, envMapIntensity: 1 });
   m.name = `metal-${kind}`;
-  if (ribs > 0) addRibs(m, ribs, 0.35);
+  if (ribs > 0) addRibs(m, ribs, 0.35, ribMinR);
   switch (kind) {
     case 'silver':
       // soft chrome: polished but not a mirror, so the softboxes stay broad

@@ -279,11 +279,15 @@ export function ritual(get: () => { steps: Product[]; tint: string }): SceneFn {
     // from the routine dissolves; one put back dissolves in.
     if (!c.mobile && steps.length) {
       st.glb = 1;
-      const gap = 0.46;
+      // to the right of the intentions and under the total, so the products
+      // never cover a choice or a price
+      const n = steps.length;
+      const gap = n > 3 ? 0.3 : 0.38;
+      const k = n > 3 ? 0.72 : 0.8;
       steps.forEach((p, i) => {
         const b = bottle(st, p.slot);
-        const x = (i - (steps.length - 1) / 2) * gap;
-        const s = p.slot === 3 ? 0.32 : p.slot === 1 ? 0.36 : 0.33;
+        const x = 0.6 + (i - (n - 1) / 2) * gap;
+        const s = (p.slot === 3 ? 0.32 : p.slot === 1 ? 0.36 : 0.33) * k;
         b.x = x;
         b.z = 0;
         b.s = s;
@@ -398,7 +402,7 @@ export const calm: SceneFn = (st) => {
 };
 
 export type PackshotView = 'front' | 'macro' | 'light';
-const MACRO_Y = [0.41, 0.62, 0.44, -0.14, 0.55];
+const MACRO_Y = [0.41, 0.62, 0.44, -0.42, 0.55];
 
 /** Studio framings used to render the product photographs (4:5). */
 export function packshot(product: Product, view: PackshotView): SceneFn {
@@ -434,7 +438,8 @@ export function packshot(product: Product, view: PackshotView): SceneFn {
       st.lightA = -0.9;
       st.back = 1;
       st.deep = 0.55;
-      b.rot = 1.2;
+      // three-quarter turn: the label stays readable, the side of the glass takes the light
+      b.rot = 0.5;
     }
     return null;
   };

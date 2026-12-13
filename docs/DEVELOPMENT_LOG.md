@@ -109,3 +109,30 @@ Chronological record of the work on NUVÉ: what was done, why, which files chang
 - `npm run check` (lint, typecheck, unit tests, build) passed; Prettier check clean. Initial JS 395 kB (129.5 kB gzip), the home chunk 12 kB.
 - `npm run test:e2e`: 34 passed (17 desktop, 17 mobile), in software WebGL. The first runs failed because linking the shader blocked the page (see BUGS_AND_FIXES); fixed before this result.
 - Frame rate on real GPUs: not measured (no GPU in the container).
+
+---
+
+## 2026-12-13 — Real 3D product models and art direction upgrade
+
+**Done**
+
+- Research of free and paid sources for real packaging models; 23 downloaded and inspected, 21 compared side by side in a lab with identical camera, light and framing, raw and in clay (`docs/ASSET_RESEARCH.md`, `docs/research/`). Five CC BY 4.0 models selected, one per package type.
+- Asset pipeline (`scripts/build-product-models.mjs`): role mapping of parts, straightening, lid seating, scaling, simplification, Meshopt compression. 1.1 MB for the range (`docs/PRODUCT_ASSETS.md`).
+- Product layer in three.js sharing the shader's WebGL2 context: the world as a mipmapped backdrop with depth of field, glass with transmission, liquids sampling the world, knurled metal, canvas labels as decals, softbox studio environment, noise dissolve, clipping in the pool for the emergence.
+- Scenes using the models: reveal (emergence, macro on the collar, backlight), collection (five mises en scène), product pages (turnable), ritual (the chosen products stand on the strata in routine order), final still life, and the 15 product stills.
+- Fallback kept: no models (`?models=off`, load failure) means the shader's own packages.
+- Display face: Aalto Display wired from a licensed file (`public/fonts/aalto-display.woff2`), not distributed; Fraunces otherwise and for italics.
+- Collar knurling limited to the wide rings (the pump stem and actuator stay smooth); backlit stills turned to keep the label readable; the jar macro reframed on the label and the thick glass base.
+
+**Decisions**
+
+- three.js only for the products, not for the world: the opening and the matter keep their shader look, and the products get real physical materials.
+- CC BY 4.0 sources only: paid "royalty-free" licences on the other marketplaces generally forbid distributing the file, which a website does.
+- Liquids are not transmissive (three.js cannot see a transmissive object through another): they refract the world picture themselves.
+
+**Verification**
+
+- Lint, typecheck, unit tests (10 files, 43 tests) passed after the changes.
+- `npm run build` passed. The product layer is its own chunk (ProductLayer, 666 kB, about 170 kB gzip), loaded after the opening; the initial bundle is unchanged in size (399 kB).
+- `npm run test:e2e`: 34 passed (17 desktop, 17 mobile), software WebGL.
+- Visual: lab comparison sheets; reveal at six progress points; the five collection presets; finale; ritual (the first placement covered two intentions: moved right, under the total, and smaller); all 15 stills reviewed one by one (four re-rendered after fixes). Software WebGL only; frame rate on real GPUs not measured.
