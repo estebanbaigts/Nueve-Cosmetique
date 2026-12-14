@@ -9,7 +9,10 @@ import './styles/pages.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
+import { installPreloadRecovery } from './app/lazyPage';
 import { router } from './app/router';
+
+installPreloadRecovery();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Root element #root is missing');

@@ -3,6 +3,8 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 import { LocaleLayout } from './LocaleLayout';
 import { RootLayout } from './RootLayout';
 import { RootRedirect } from './RootRedirect';
+import { RouteError } from './RouteError';
+import { lazyPage } from './lazyPage';
 
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
@@ -11,13 +13,16 @@ export const router = createBrowserRouter(
     {
       Component: RootLayout,
       HydrateFallback: () => null,
+      errorElement: <RouteError />,
       children: [
         { path: '/', element: <RootRedirect /> },
         ...(import.meta.env.DEV
           ? [
               {
                 path: '/studio',
-                lazy: async () => ({ Component: (await import('../pages/StudioPage')).StudioPage }),
+                lazy: async () => ({
+                  Component: (await lazyPage(() => import('../pages/StudioPage'))).StudioPage,
+                }),
               },
             ]
           : []),
@@ -27,26 +32,33 @@ export const router = createBrowserRouter(
           children: [
             {
               index: true,
-              lazy: async () => ({ Component: (await import('../pages/HomePage')).HomePage }),
+              lazy: async () => ({
+                Component: (await lazyPage(() => import('../pages/HomePage'))).HomePage,
+              }),
             },
             {
               path: 'shop',
-              lazy: async () => ({ Component: (await import('../pages/ShopPage')).ShopPage }),
+              lazy: async () => ({
+                Component: (await lazyPage(() => import('../pages/ShopPage'))).ShopPage,
+              }),
             },
             {
               path: 'shop/:slug',
-              lazy: async () => ({ Component: (await import('../pages/ProductPage')).ProductPage }),
+              lazy: async () => ({
+                Component: (await lazyPage(() => import('../pages/ProductPage'))).ProductPage,
+              }),
             },
             {
               path: 'checkout',
               lazy: async () => ({
-                Component: (await import('../pages/CheckoutPage')).CheckoutPage,
+                Component: (await lazyPage(() => import('../pages/CheckoutPage'))).CheckoutPage,
               }),
             },
             {
               path: 'checkout/confirmation',
               lazy: async () => ({
-                Component: (await import('../pages/ConfirmationPage')).ConfirmationPage,
+                Component: (await lazyPage(() => import('../pages/ConfirmationPage')))
+                  .ConfirmationPage,
               }),
             },
             { path: '*', Component: NotFoundPage },
