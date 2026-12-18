@@ -28,12 +28,24 @@ Product tints (also the shader's `TINT[]`): Hydra Serum `#B9DCE0`, Gentle Cleans
 - The wordmark is drawn as NUVE with the accent as a falling drop. In the opening it melts and sets; elsewhere it stands on the water.
 - The two pairings were compared side by side before the change (same phrases, sizes and backgrounds): `typography.html` (development server only, not linked from the site), still in `docs/review/typography-board.png`.
 
-## Titles on the water
+## Titles on the water, and when not
 
-The important titles (the wordmark, the four words of matter, the product name of the reveal, the collection, the product page, the conclusion) stand on the water line, and the water reflects them:
+The reflection under a title is NUVÉ's signature, so it is used where it tells something, not on every title (December 2026 finishing pass):
 
-- the reflection is computed, not copied: the view ray is mirrored on the surface and meets the vertical plane of the letters, so the image is upside down and in perspective;
-- the water's normals bend it, a little at the line and more further down; it softens and fades with depth (`exp(−3·depth)`), and stays below 60 % opacity;
+| Scene                | Reflection        | Why                                                                                         |
+| -------------------- | ----------------- | ------------------------------------------------------------------------------------------- |
+| Opening (wordmark)   | full              | the signature: the name sets on the water                                                   |
+| Water ("fluide")     | full              | the one matter that is a true mirror                                                        |
+| Oil ("soyeux")       | soft (0.55), warm | a glossy surface; the reflection is drawn out and tinted by the oil                         |
+| Reveal (Hydra Serum) | soft (0.7)        | the serum is water                                                                          |
+| Product page         | soft (0.55)       | the product stands on the same water                                                        |
+| Milk, balm           | none              | seen from above / a matte cream: nothing mirrors                                            |
+| Collection, finale   | none              | the name is set on the page beside the product; the finale reflects the range, not the name |
+
+How a reflection is drawn:
+
+- it is computed, not copied: the view ray is mirrored on the surface and meets the vertical plane of the letters, so the image is upside down and in perspective;
+- it is never a clean mirror: drawn out downward (×1.2, as on rippled water), broken sideways by the water normals (more with depth), soft from the line itself and softer further down, partly erased where the surface tilts away, under 45 % opacity and fading with `exp(−4·depth)`;
 - the letters themselves are never moved by the water and keep the antialiasing of the canvas at full screen resolution;
 - the product models are reflected the same way (drawn mirrored under the surface, bent by the same normals).
 
@@ -53,21 +65,36 @@ Calm by default: no permanent camera drift, no turning bottle, slow swells on th
 
 ## Scenes
 
-The sequence is one continuous body of water. Chapter numbers, counters and the progress rail were removed: the order is carried by the picture.
+The sequence is one continuous body of water. Chapter numbers, counters and the progress rail were removed: the order is carried by the picture. Each scene has its own camera, light and place for the type, so it can be recognised without reading its title.
 
-| Scene      | Matter / light                                                                                                                                                                                          | Interface                                                    |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Opening    | the drop, the ripple, the wordmark setting on the water; the real Hydra Serum model stands in front of it                                                                                               | signature, two calls to action, Hydra Serum line             |
-| Into water | the dropper sinks, the gaze turns down into the water                                                                                                                                                   | "Entrer / dans la matière", revealed by a slow mask          |
-| Matters    | the same water, varied; each matter spreads from one point as you scroll: moving caustics → a milk cloud blooming and curling → golden oil lenses drifting and merging → a blush ribbon of balm coiling | one word on the water, one caption always in the same place  |
-| Reveal     | the serum rises out of the water; macro on the collar; backlight; a drop falls                                                                                                                          | beats in italics, then the commerce strip                    |
-| Collection | five packages on calm water, one mise en scène each                                                                                                                                                     | typographic menu, product info, arrows                       |
-| Ritual     | the chosen products stand on the water in order of use, each with a soft halo of its tint; removed ones sink                                                                                            | intention, an ordered list (name, price, remove), total, add |
-| Conclusion | the range rises from the water, the wordmark stands above it                                                                                                                                            | signature, three exits                                       |
+| Scene      | Matter / light / framing                                                                                                                                                          | Type                                                          |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Opening    | the drop, the ripple, the wordmark setting on the water; the real Hydra Serum model stands in front of it                                                                         | wordmark, reflected; signature, two calls to action           |
+| Into water | the dropper sinks, the gaze lowers to grazing over the water                                                                                                                      | "Entrer / dans la matière", revealed by a slow mask           |
+| Water      | grazing view, horizon high; transparent, depth that cools with distance, fine crossing ripples, calm two-scale caustics                                                           | the word at left, on the water, reflected                     |
+| Milk       | the gaze goes down into the glass; milk diffusing as a **volume** (several depths, lit tops, cool shaded depths, tendrils at the front) in cooler, darker water                   | the word high at right, no reflection                         |
+| Oil        | very close to a deep amber body; floating lenses that magnify and focus the light, a dark line inside the edge, a crescent of meniscus on the lit side; viscous (the swell slows) | a small word in light ink, low and centred, a warm reflection |
+| Balm       | raking light over an **opaque, folded cream**: a height field with lit crests, shaded folds and a satin sheen; the surface hardly moves                                           | the word at top left in a warm dark ink, no reflection        |
+| Reveal     | the serum rises; macro on the collar; backlight (the room darkens behind it); a drop falls; the last shot leaves it right of centre                                               | beats in italics, then the name at left on the water          |
+| Collection | one campaign picture per product (below); the range stands behind it in the depth                                                                                                 | menu, name, product line, price and action in one left column |
+| Ritual     | the chosen products, larger and staggered in depth, in order of use, under a raking light; removed ones sink                                                                      | intention, ordered list, total, add                           |
+| Conclusion | the range rises from the water in a warmer, lower light                                                                                                                           | wordmark (not reflected), signature, three exits              |
+
+### The collection
+
+Not a carousel with a title behind the product. The left of the frame is the page (menu, the product's name, what it is, its price, the action); the right is a picture, different for each product:
+
+- Hydra Serum: eye level, three quarters, clear and calm.
+- Gentle Cleanser: low angle, the tall pump against the light, its reflection long in the water.
+- Glow Concentrate: closer, backlit, the room darker behind the amber.
+- Daily Moisturizer: from above, a portrait (the others leave the water).
+- Recovery Cream: close and frontal, the satin of the tube.
+
+The four others stand behind the selected product, smaller, receding toward the page side, so each picture is also a view of the family. Changing product moves the camera and the light; the selected package sends a ripple across the water.
 
 ### The ritual
 
-Not a dashboard and not strata: an editorial column on the left (the intention as a line of italic words, an ordered list, the total, one button), and on the right the products themselves, standing on one continuous water surface in the order of use. Removing a product sinks it; restoring it brings it back to its place. Each selected product tints the water around it a little; there are no bands, plates or discs.
+Not a dashboard and not strata: an editorial column on the left (the intention as a line of italic words, an ordered list, the total, one button), and on the right the products themselves, standing on one continuous water surface in the order of use. They are composed as a still life (every other one a step back, a raking light that lays their shade and their tint on the water), not lined up on a shelf. Removing a product sinks it; restoring it brings it back to its place. Each selected product tints the water around it a little; there are no bands, plates or discs.
 
 Each package has its own form and material, not a recoloured copy:
 
@@ -83,7 +110,8 @@ The packages are real 3D models (see `PRODUCT_ASSETS.md`), all dressed by one ma
 
 - **Glass.** Clear (serum): thick, nearly colourless, dark edges where the wall is seen edge-on, a thin warm glow when backlit. Frosted (cleanser): rough transmission, the gel reads as a soft column. Amber (glow): absorption towards a deep brown, dark at the edges, the oil burns gold when the light is behind. Opal (jar): milky translucency with a pearly sheen.
 - **Liquids.** Never a flat colour: each samples the picture behind the bottle (refraction), absorbs it by thickness, has a meniscus that catches the light, and glows from the back in backlight. Water-clear serum, milky gel, golden oil.
-- **Metal.** Polished silver (serum collar, tube cap), brushed aluminium (pump), gold (glow collar), pearl metal. Collars are knurled (fine vertical ribs in the normals) so the macro shot has something to read.
+- **Metal.** Polished silver under a thin lacquer (serum collar, tube cap: crisp lines and a second, sharper reflection), brushed aluminium (pump: rougher, lighter, fine circular grooves around the axis spread each highlight into a band, fading before they get finer than a pixel), polished warm gold (glow collar). Collars are knurled (fine vertical ribs in the normals) so the macro shot has something to read.
+- **Glass dispersion.** A trace of dispersion on the clear and amber glass: colour fringes only at the shoulders and the base.
 - **Soft parts.** Nude rubber and plum lacquer bulbs, pearl lid, satin rosé tube.
 - **Labels.** Printed directly on the glass or the tube: wordmark, hairline, product name in italic, kind, volume, in Instrument Serif. Nothing else.
 - **Studio.** A softbox environment (large key, fill, top strip, thin rim) on a dark cyclorama with two black flags, so the glass has long clean highlights and dark edges, not a uniform grey reflection. The light turns with the scene (`lightA`); the rim light follows the backlight.

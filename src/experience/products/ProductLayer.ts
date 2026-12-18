@@ -81,9 +81,12 @@ export class ProductLayer {
   private clock = 0;
   private disposed = false;
   private readonly instant: boolean;
+  /** Size of the mirrored pass relative to the screen. */
+  private readonly mirrorScale: number;
 
   constructor(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, options: ProductLayerOptions) {
     this.instant = options.instant ?? false;
+    this.mirrorScale = options.tier === 'high' ? 0.5 : 1 / 3;
     this.three = new WebGLRenderer({ canvas, context: gl, antialias: false });
     const r = this.three;
     r.autoClear = true;
@@ -92,9 +95,10 @@ export class ProductLayer {
     r.toneMappingExposure = 1;
     r.localClippingEnabled = true;
     r.setPixelRatio(1);
-    // The transmission pass is the costliest part, and what it shows through the
-    // glass is softened anyway: half resolution on every tier.
-    r.transmissionResolutionScale = 0.5;
+    // The transmission pass is the costliest part. What it shows through the
+    // glass is the label behind and the world: three quarters of the screen on
+    // the high tier keeps the refracted type legible, half elsewhere.
+    r.transmissionResolutionScale = options.tier === 'high' ? 0.75 : 0.5;
     this.backdrop = new WebGLRenderTarget(1, 1, {
       colorSpace: SRGBColorSpace,
       depthBuffer: false,
@@ -220,8 +224,9 @@ export class ProductLayer {
     const r = this.three;
     r.setSize(width, height, false);
     this.backdrop.setSize(width, height);
-    // a third of the screen: the reflection is bent and softened by the water
-    this.mirror?.setSize(Math.max(1, Math.round(width / 3)), Math.max(1, Math.round(height / 3)));
+    // half (high tier) or a third of the screen: the reflection is bent and softened by the water
+    const k = this.mirrorScale;
+    this.mirror?.setSize(Math.max(1, Math.round(width * k)), Math.max(1, Math.round(height * k)));
     this.world.resolution.value.set(width, height);
     // make three allocate the target, then hand its framebuffer to the shader pass
     r.setRenderTarget(this.backdrop);

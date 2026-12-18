@@ -269,13 +269,16 @@
 .site-header,
 .chapter,
 .matter-hint,
-.matter-rail {
+.matter-rail,
+.matter-cap {
   transition: color 0.8s var(--visc);
 }
 .tone-dark .site-header,
 .tone-dark .chapter,
 .tone-dark .matter-hint,
-.tone-dark .matter-rail {
+.tone-dark .matter-rail,
+.tone-dark .matter-cap,
+.tone-dark .matter-cap p {
   color: #fbf1e2;
 }
 .tone-dark .chapter b {

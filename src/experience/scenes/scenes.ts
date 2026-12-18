@@ -70,9 +70,14 @@ function studio(st: StageState, tint: string, amount = 0.3): void {
   st.clar = 0.22;
 }
 
-function title(st: StageState, spec: Omit<Extract<TypeSpec, { kind: 'title' }>, 'kind'>): TypeSpec {
+/** A title on the water; `refA` is how much the water reflects it (an editorial choice per scene). */
+function title(
+  st: StageState,
+  spec: Omit<Extract<TypeSpec, { kind: 'title' }>, 'kind'>,
+  refA = 1,
+): TypeSpec {
   st.wA = 1;
-  st.refA = 1;
+  st.refA = refA;
   st.gloss = TITLE_GLOSS;
   return { kind: 'title', ...spec };
 }
@@ -85,9 +90,9 @@ const HERO = {
   // the water's horizon passes above it, and the dropper moves down to keep its place
   mobile: { camTy: -0.36, y: 0.1 * SCREEN_TO_WORLD - 0.36, s: 0.42 },
 } as const;
-/** The camera of the matters (the opening ends on it, the matter scene keeps it). */
-const MATTER_CAM = [0, 1.05, 3.5, 0, FLOOR_Y, -1] as const;
-const MATTER_CAM_MOBILE = [0, 1.25, 4.4, 0, FLOOR_Y, -1] as const;
+/** The camera of the water (the opening ends on it, the matter scene starts on it). */
+const MATTER_CAM = [0, 0.62, 3.6, 0, -0.55, -2.2] as const;
+const MATTER_CAM_MOBILE = [0, 0.8, 4.4, 0, -0.6, -2] as const;
 
 export const opening: SceneFn = (st, c) => {
   const m = c.mobile;
@@ -140,16 +145,96 @@ const MATTER_WORDS: Record<Locale, string[]> = {
 };
 /** Tint of the water for each matter (the product it belongs to). */
 const MATTER_TINTS = ['#B9DCE0', '#DDE6EE', '#E2B36A', '#EFC2BC'];
+const LIGHT_INK: Vec3 = [0.984, 0.945, 0.886];
+
+interface TypePlace {
+  x: number;
+  y: number;
+  size: number;
+  align: CanvasTextAlign;
+}
+/**
+ * Each matter is its own picture: its own camera, light, place of the word and
+ * use of the reflection, so it is recognised before the word is read.
+ *
+ * - water: a grazing view over a living, transparent surface; the word stands
+ *   on the left and the water reflects it (the one matter that truly mirrors);
+ * - milk: the gaze goes down into the glass, the cloud is seen from above as a
+ *   volume; no horizon, no reflection, the word high on the right;
+ * - oil: very close to a dark amber surface, golden lenses; a small word in
+ *   light ink low in the frame, its reflection drawn out and warm;
+ * - balm: a raking light over a thick folded cream; matte, nothing mirrors.
+ */
+interface MatterLook {
+  cam: readonly number[];
+  camM: readonly number[];
+  type: TypePlace;
+  typeM: TypePlace;
+  refA: number;
+  ink: Vec3;
+  lightA: number;
+  deep: number;
+}
+export const MATTER_LOOKS: readonly MatterLook[] = [
+  {
+    cam: MATTER_CAM,
+    camM: MATTER_CAM_MOBILE,
+    type: { x: 0.039, y: 0.47, size: 0.17, align: 'left' },
+    typeM: { x: 0.5, y: 0.36, size: 0.1, align: 'center' },
+    refA: 1,
+    ink: [...INK],
+    lightA: 0,
+    deep: 0,
+  },
+  {
+    cam: [0.1, 2.7, 0.35, 0.35, FLOOR_Y, -1.3],
+    camM: [0.15, 3.3, 0.6, 0.25, FLOOR_Y, -1.25],
+    type: { x: 0.93, y: 0.3, size: 0.13, align: 'right' },
+    typeM: { x: 0.5, y: 0.2, size: 0.1, align: 'center' },
+    refA: 0,
+    ink: [...INK],
+    lightA: 0.2,
+    deep: 0,
+  },
+  {
+    cam: [0.5, 0.25, 2.0, 0, FLOOR_Y, -1.3],
+    camM: [0.35, 0.45, 2.6, 0, FLOOR_Y, -1.3],
+    type: { x: 0.5, y: 0.6, size: 0.085, align: 'center' },
+    typeM: { x: 0.5, y: 0.42, size: 0.075, align: 'center' },
+    refA: 0.55,
+    ink: LIGHT_INK,
+    lightA: -0.5,
+    deep: 0.35,
+  },
+  {
+    // the coil of the ribbon lies right of centre: the word has the calm left side
+    cam: [-0.75, 1.25, 2.1, -0.35, FLOOR_Y, -1.1],
+    camM: [-0.25, 1.7, 2.6, -0.05, FLOOR_Y, -1.2],
+    type: { x: 0.039, y: 0.24, size: 0.14, align: 'left' },
+    typeM: { x: 0.5, y: 0.2, size: 0.1, align: 'center' },
+    refA: 0,
+    ink: [0.27, 0.17, 0.17],
+    lightA: 0.65,
+    deep: 0,
+  },
+];
 
 export function matterWord(i: number, locale: Locale, mobile: boolean): TypeSpec {
+  const look = MATTER_LOOKS[i] ?? MATTER_LOOKS[0];
+  const place = look
+    ? mobile
+      ? look.typeM
+      : look.type
+    : { x: 0.5, y: 0.36, size: 0.15, align: 'center' as const };
   return {
     kind: 'title',
     text: MATTER_WORDS[locale][i] ?? '',
-    x: 0.5,
-    y: mobile ? 0.3 : 0.36,
-    size: mobile ? 0.11 : 0.2,
+    x: place.x,
+    y: place.y,
+    size: place.size,
+    align: place.align,
     italic: true,
-    maxW: mobile ? 0.86 : 0.7,
+    maxW: mobile ? 0.86 : 0.6,
   };
 }
 
@@ -168,27 +253,44 @@ export function texture(locale: Locale): SceneFn {
   return (st, c) => {
     const w = matterWeights(c.pr);
     const m = c.mobile;
-    const cam = m ? MATTER_CAM_MOBILE : MATTER_CAM;
-    // a very slow lateral drift: the water is looked at, not flown over
-    setCamera(st, [cam[0] + mix(-0.12, 0.12, c.pr), cam[1], cam[2], cam[3], cam[4], cam[5]]);
+    // the look of the scene is the blend of the matters' looks (one at a time, soft crossings)
+    const sum = w.reduce((a, b) => a + b, 0);
+    const wn = sum > 1e-3 ? w.map((v) => v / sum) : [1, 0, 0, 0];
+    const cam = [0, 0, 0, 0, 0, 0];
+    let refA = 0;
+    let lightA = 0;
+    let deep = 0;
+    let ink: Vec3 = [0, 0, 0];
+    MATTER_LOOKS.forEach((look, k) => {
+      const wk = wn[k] ?? 0;
+      const cv = m ? look.camM : look.cam;
+      for (let i = 0; i < 6; i++) cam[i] = (cam[i] ?? 0) + (cv[i] ?? 0) * wk;
+      refA += look.refA * wk;
+      lightA += look.lightA * wk;
+      deep += look.deep * wk;
+      ink = [ink[0] + look.ink[0] * wk, ink[1] + look.ink[1] * wk, ink[2] + look.ink[2] * wk];
+    });
+    setCamera(st, cam);
     st.glb = 1;
     st.flA = 1;
     st.flY = FLOOR_Y;
     st.clar = 1;
     st.ptr = 1;
-    st.mW = [Math.max(w[0] ?? 0, 0.35), w[1] ?? 0, w[2] ?? 0, w[3] ?? 0];
+    st.lightA = lightA;
+    st.deep = deep;
+    st.mW = [Math.max(w[0] ?? 0, 0.35 * (1 - (w[2] ?? 0))), w[1] ?? 0, w[2] ?? 0, w[3] ?? 0];
     let tint: Vec3 = [0, 0, 0];
-    let sum = 0;
+    let tsum = 0;
     MATTER_TINTS.forEach((hex, k) => {
       const wk = (w[k] ?? 0) + 1e-3;
-      tint = mix3(tint, hexToVec3(hex), wk / (sum + wk));
-      sum += wk;
+      tint = mix3(tint, hexToVec3(hex), wk / (tsum + wk));
+      tsum += wk;
     });
     st.bgT = tint;
     st.bgA = 0.35;
-    st.wInk = [...INK];
+    st.wInk = ink;
     st.wA = 1;
-    st.refA = 1;
+    st.refA = refA;
     st.gloss = TITLE_GLOSS;
     return matterWord(matterIndex(c.pr), locale, m);
   };
@@ -238,8 +340,9 @@ export function reveal(locale: Locale, product: Product): SceneFn {
       [0.16, [0, 0.42, 4.2 * far, 0, -0.32, 0]],
       [0.42, [0.2, 0.12, 1.75 * (m ? 1.3 : 1), 0, -0.02, 0]],
       [0.6, [-0.35, 0.05, 2.1 * (m ? 1.25 : 1), 0, -0.12, 0]],
-      [0.76, [0, 0.38, 3.7 * far, 0, -0.3, 0]],
-      [1, [0, 0.38, 3.7 * far, 0, -0.3, 0]],
+      // the last shot leaves the serum right of centre: its name stands on the water at left
+      [0.76, [0, 0.38, 3.7 * far, m ? 0 : -0.6, -0.3, 0]],
+      [1, [0, 0.38, 3.7 * far, m ? 0 : -0.6, -0.3, 0]],
     ]);
     setCamera(st, cam);
     st.lightA =
@@ -249,32 +352,108 @@ export function reveal(locale: Locale, product: Product): SceneFn {
         [0.74, [0.15]],
       ])[0] ?? 0;
     st.back = seg(s, 0.46, 0.58) * (1 - seg(s, 0.64, 0.74)) * 0.8;
-    st.deep = st.back * 0.25;
+    // the room darkens behind the backlit glass, so the serum carries the light
+    st.deep = st.back * 0.6;
     if (s > 0.64 && s < 0.73) {
       const k = (s - 0.64) / 0.09;
       st.dropW = [0.38, mix(0.9, FLOOR_Y, k * k), 0.3, 0.028];
     }
     if (s >= 0.73) st.rip2 = [0.38, 0.3, (s - 0.73) * 7, 0.22];
     if (s < REVEAL_BEATS.name) return null;
-    return title(st, { text: product.name, x: 0.5, y: m ? 0.24 : 0.27, size: m ? 0.085 : 0.16 });
+    // the serum is water: here the reflection belongs to the story, softly
+    return title(
+      st,
+      m
+        ? { text: product.name, x: 0.5, y: 0.24, size: 0.085 }
+        : { text: product.name, x: 0.039, y: 0.4, size: 0.15, align: 'left', maxW: 0.46 },
+      0.7,
+    );
   };
 }
 
 // --- the collection ---------------------------------------------------------------
 interface Preset {
+  /** Desktop camera: the product stands right of centre, the left is the page. */
   cam: number[];
+  /** Mobile camera (the product centred, above the information). */
+  camM: number[];
   lightA: number;
   back: number;
   deep: number;
+  /** Scale of the selected package (its real size in the range). */
+  s: number;
+  /** The others stand behind it (a family) or stay under the water (a portrait). */
+  family?: boolean;
 }
-/** One light per product (slot order); the frame stays the same, only the light moves. */
+/**
+ * One picture per product, as in a campaign: each package gets the framing
+ * that tells its character, not the same centred shot with another colour.
+ * - Hydra Serum: eye level, three quarters, clear and calm;
+ * - Gentle Cleanser: low angle, the tall pump stands against the sky, its
+ *   reflection long in the water;
+ * - Glow Concentrate: close, backlit, the amber lit from behind;
+ * - Daily Moisturizer: from above, the lid and the band of the jar;
+ * - Recovery Cream: close and frontal, the satin of the tube.
+ */
 export const PRESETS: readonly Preset[] = [
-  { cam: [0, 0.38, 4.3, 0, -0.32, 0], lightA: 0.2, back: 0.1, deep: 0 },
-  { cam: [-0.2, 0.4, 4.25, 0, -0.3, 0], lightA: -0.25, back: 0.05, deep: 0 },
-  { cam: [0.15, 0.38, 4.2, 0, -0.32, 0], lightA: -0.7, back: 0.75, deep: 0.35 },
-  { cam: [0, 0.7, 4.1, 0, -0.4, 0], lightA: 0.3, back: 0, deep: 0 },
-  { cam: [0.2, 0.38, 4.2, 0, -0.3, 0], lightA: 0.5, back: 0.2, deep: 0.04 },
+  {
+    cam: [0.95, 0.1, 3.6, -0.55, -0.22, 0],
+    camM: [0.35, 0.83, 6.3, 0, -0.46, 0],
+    lightA: 0.2,
+    back: 0.1,
+    deep: 0,
+    s: 0.76,
+  },
+  {
+    cam: [0.65, -0.52, 4.1, -0.55, -0.1, 0],
+    camM: [0.2, 0.2, 6.2, 0, -0.22, 0],
+    lightA: -0.25,
+    back: 0.05,
+    deep: 0,
+    s: 0.76,
+  },
+  {
+    cam: [0.55, 0.1, 3.3, -0.5, -0.18, 0],
+    camM: [0.35, 0.75, 5.6, 0, -0.44, 0],
+    lightA: -0.7,
+    back: 0.8,
+    deep: 0.38,
+    s: 0.76,
+  },
+  {
+    cam: [0.75, 1.5, 3.3, -0.45, -0.6, 0],
+    camM: [0.3, 1.6, 5.2, 0, -0.66, 0],
+    lightA: 0.3,
+    back: 0,
+    deep: 0,
+    s: 0.82,
+    // seen from above the range would stand at the top of the frame: a portrait
+    family: false,
+  },
+  {
+    cam: [0.8, -0.08, 3.6, -0.52, -0.18, 0],
+    camM: [0.3, 0.7, 5.9, 0, -0.38, 0],
+    lightA: 0.5,
+    back: 0.2,
+    deep: 0.04,
+    s: 0.78,
+  },
 ];
+
+/**
+ * Where the four others stand while one is shown: desktop, a family receding
+ * into the depth behind it, to the right (never in a symmetric row); mobile, a
+ * row behind it. `k` is the distance in the menu (1..4).
+ */
+function familyPlace(k: number, mobile: boolean): { x: number; z: number; s: number } {
+  if (mobile) {
+    const side = k % 2 ? 1 : -1;
+    const r = Math.ceil(k / 2);
+    return { x: side * r * 0.62, z: -0.9 * r, s: 0.38 };
+  }
+  // behind the product and to its left, toward the page: small, further away
+  return { x: -0.55 - (k - 1) * 0.42, z: -1.3 - (k - 1) * 0.75, s: 0.5 };
+}
 
 export function collection(get: () => { slot: number; changedAt: number }): SceneFn {
   return (st, c) => {
@@ -285,45 +464,53 @@ export function collection(get: () => { slot: number; changedAt: number }): Scen
     const preset = PRESETS[sel] ?? PRESETS[0];
     const m = c.mobile;
     if (preset) {
-      setCamera(
-        st,
-        // on a tall screen: further back, and a little higher so the horizon clears the name
-        preset.cam.map((v, i) => (m && i === 2 ? v * 1.5 : m && i === 1 ? v + 0.45 : v)),
-      );
+      setCamera(st, m ? preset.camM : preset.cam);
       st.lightA = preset.lightA;
       st.back = preset.back;
       st.deep = preset.deep;
     }
     // the backlit amber stays a light picture: dark ink, and the DOM text stays dark too
     st.wInk = [...INK];
-    let selX = 0;
-    let selZ = 0;
     for (let i = 0; i < 5; i++) {
-      const k = ((i - sel + 7) % 5) - 2;
+      const k = (i - sel + 5) % 5;
       const b = bottle(st, i);
-      const scale = k === 0 ? (m ? 0.56 : 0.76) : m ? 0.38 : 0.52;
-      const e = seg(c.pr, 0.02 + Math.abs(k) * 0.05, 0.24 + Math.abs(k) * 0.05);
-      b.x = k * (m ? 0.6 : 1.05);
-      b.z = -Math.abs(k) * 0.9;
-      b.s = scale;
-      b.y = seatedY(i, scale) - (1 - (k === 0 ? 1 : e)) * 1.6;
-      b.rot = k === 0 ? 0.3 + c.pointer.x * 0.2 : k * 0.45;
-      b.a = 1;
-      b.reveal = 1;
+      const e = seg(c.pr, 0.02 + k * 0.05, 0.24 + k * 0.05);
       if (k === 0) {
-        selX = b.x;
-        selZ = b.z;
+        const scale = (preset?.s ?? 0.76) * (m ? 0.74 : 1);
+        b.x = 0;
+        b.z = 0;
+        b.s = scale;
+        b.y = seatedY(i, scale);
+        // a measured turn toward the light, and a breath of the pointer
+        b.rot = 0.3 + c.pointer.x * 0.15;
+      } else {
+        const f = familyPlace(k, m);
+        const away = !m && preset?.family === false;
+        b.x = f.x;
+        b.z = f.z;
+        b.s = f.s;
+        b.y = seatedY(i, f.s) - (away ? 1 : 1 - e) * 1.6;
+        b.rot = 0.35 + k * 0.2;
       }
+      // a portrait: the others leave the water (no ring, no shadow left behind)
+      b.a = k !== 0 && !m && preset?.family === false ? 0 : 1;
+      b.reveal = 1;
     }
     const age = c.t - changedAt;
-    if (age < 5) st.rip2 = [selX, selZ, age, 0.16];
-    return title(st, {
+    if (age < 5) st.rip2 = [0, 0, age, 0.16];
+    // the name is set on the page, beside the product: no reflection, no title behind the glass
+    st.wA = 1;
+    st.gloss = TITLE_GLOSS;
+    st.refA = 0;
+    return {
+      kind: 'title',
       text: product.name,
-      x: 0.5,
-      y: m ? 0.24 : 0.27,
-      size: m ? 0.08 : 0.15,
-      maxW: m ? 0.9 : 0.6,
-    });
+      x: m ? 0.5 : 0.039,
+      y: m ? 0.235 : 0.44,
+      size: m ? 0.068 : 0.105,
+      align: m ? 'center' : 'left',
+      maxW: m ? 0.9 : 0.42,
+    };
   };
 }
 
@@ -333,12 +520,14 @@ export function collection(get: () => { slot: number; changedAt: number }): Scen
  * The water around each takes a breath of its tint; a product taken out of the
  * routine sinks back, one put back rises again.
  */
-export function ritualLayout(n: number, mobile: boolean): { x: number; s: number }[] {
-  const gap = mobile ? (n > 3 ? 0.27 : 0.33) : n > 3 ? 0.56 : 0.66;
-  const cx = mobile ? 0 : 0.95;
+export function ritualLayout(n: number, mobile: boolean): { x: number; z: number; s: number }[] {
+  const gap = mobile ? (n > 3 ? 0.3 : 0.36) : n > 3 ? 0.62 : 0.74;
+  const cx = mobile ? 0 : 1.05;
+  // a still life rather than a shelf: every other product stands a step back
   return Array.from({ length: n }, (_, i) => ({
     x: cx + (i - (n - 1) / 2) * gap,
-    s: mobile ? 0.3 : 0.46,
+    z: i % 2 ? -0.38 : 0.05,
+    s: mobile ? 0.34 : 0.58,
   }));
 }
 
@@ -346,12 +535,13 @@ export function ritual(get: () => { steps: Product[]; tint: string }): SceneFn {
   return (st, c) => {
     const { steps, tint } = get();
     const m = c.mobile;
-    studio(st, tint, 0.28);
+    studio(st, tint, 0.34);
     st.halo = 1;
-    st.lightA = 0.2;
-    // desktop: the list stands in the left third, the products in the right two thirds;
-    // mobile: the products stand in the upper half, above the list
-    setCamera(st, m ? [0, 1.55, 5.2, 0, -0.95, -0.2] : [0.35, 0.62, 4.6, 0.35, -0.32, 0]);
+    // a raking side light: the products cast their tint and their shade on the water
+    st.lightA = 0.55;
+    // desktop: the list stands in the left third, the products, close and low, in the
+    // right two thirds; mobile: the products stand in the upper half, above the list
+    setCamera(st, m ? [0, 1.3, 4.6, 0, -0.9, -0.2] : [0.6, 0.32, 3.9, 0.62, -0.28, -0.1]);
     st.bottles.forEach((b, i) => {
       // every package is placed, so one put back rises where it belongs
       b.x = (i - 2) * 0.5 + (m ? 0 : 0.95);
@@ -370,7 +560,7 @@ export function ritual(get: () => { steps: Product[]; tint: string }): SceneFn {
       if (!at) return;
       const s = at.s * (p.slot === 3 ? 0.9 : p.slot === 1 ? 1.06 : 1);
       b.x = at.x;
-      b.z = 0;
+      b.z = at.z;
       b.s = s;
       b.y = seatedY(p.slot, s) - (1 - rise) * 1.2 * s;
       b.rot = -0.15 + (at.x - (m ? 0 : 0.95)) * 0.25;
@@ -391,7 +581,8 @@ const FAMILY = [
   { x: 1.08, z: -0.78, s: 0.42, order: 3, turn: 0.25 }, // Recovery Cream, closing the line
 ] as const;
 export const finale: SceneFn = (st, c) => {
-  studio(st, '#E7E3EF', 0.15);
+  // a warmer, lower light than the rest of the visit: the end of the day
+  studio(st, '#EFE2CC', 0.22);
   const camZ = c.mobile ? 6.4 : 4.6;
   setCamera(st, [0.15, c.mobile ? 0.7 : 0.42, camZ, 0.12, -0.2, 0]);
   // The family, as a still life rather than a shelf: real relative sizes, the
@@ -408,10 +599,11 @@ export const finale: SceneFn = (st, c) => {
     b.a = 1;
     b.reveal = 1;
   });
-  st.lightA = 0.25;
+  st.lightA = 0.85;
   if (c.pr < 0.3) return null;
   st.wA = 1;
-  st.refA = 1;
+  // the wordmark's reflection belongs to the opening; here the range is reflected, not the name
+  st.refA = 0;
   st.gloss = 1;
   return {
     kind: 'wordmark',
@@ -429,6 +621,7 @@ const PACKSHOT_ROT = -0.2;
 export function productStage(product: Product, getOrbit: () => number, showName = true): SceneFn {
   return (st, c) => {
     studio(st, product.tint, product.slot === 2 ? 0.45 : 0.32);
+    // the name stands on the page's side, never behind the glass
     const preset = PRESETS[product.slot] ?? PRESETS[0];
     const az = getOrbit();
     const dist = c.mobile ? 5 : 3.4;
@@ -452,13 +645,18 @@ export function productStage(product: Product, getOrbit: () => number, showName 
     b.a = 1;
     b.reveal = 1;
     if (!showName) return null;
-    return title(st, {
-      text: product.name,
-      x: c.mobile ? 0.5 : 0.38,
-      y: c.mobile ? 0.19 : 0.28,
-      size: c.mobile ? 0.075 : 0.14,
-      maxW: c.mobile ? 0.9 : 0.64,
-    });
+    return title(
+      st,
+      {
+        text: product.name,
+        x: c.mobile ? 0.5 : 0.039,
+        y: c.mobile ? 0.19 : 0.27,
+        size: c.mobile ? 0.075 : 0.12,
+        align: c.mobile ? 'center' : 'left',
+        maxW: c.mobile ? 0.9 : 0.46,
+      },
+      0.55,
+    );
   };
 }
 

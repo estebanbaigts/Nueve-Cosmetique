@@ -12,9 +12,9 @@ in vec2 a;
 void main() { gl_Position = vec4(a, 0., 1.); }`;
 
 const TIER_DEFINES: Record<QualityTier, string> = {
-  high: '#define OCT 4\n#define STEPS 90\n#define REFLECT 1\n',
-  medium: '#define OCT 4\n#define STEPS 72\n#define REFLECT 0\n',
-  low: '#define OCT 3\n#define STEPS 56\n#define REFLECT 0\n',
+  high: '#define OCT 4\n#define STEPS 90\n#define REFLECT 1\n#define MLAYERS 5\n',
+  medium: '#define OCT 4\n#define STEPS 72\n#define REFLECT 0\n#define MLAYERS 4\n',
+  low: '#define OCT 3\n#define STEPS 56\n#define REFLECT 0\n#define MLAYERS 3\n',
 };
 
 export function fragmentSource(tier: QualityTier): string {
@@ -255,10 +255,12 @@ export class Renderer {
     this.canvas = canvas;
     this.tints = tints;
     const gl = canvas.getContext('webgl2', {
-      // multisampling of the canvas: the edges of the product models (the full-screen
-      // passes are single triangles and cost nothing more)
-      // MSAA only where pixels are large: on a dense screen it costs more than it shows
-      antialias: (window.devicePixelRatio || 1) < 1.5,
+      // multisampling of the canvas: the edges of the product models, their thin
+      // highlights and the knurled collars (the full-screen passes are single
+      // triangles and are shaded once per pixel). Kept on dense screens too: at
+      // 2 device pixels per CSS pixel the silhouettes of glass still stair-step
+      // and shimmer without it. Only the low tier gives it up there.
+      antialias: tier !== 'low' || (window.devicePixelRatio || 1) < 1.5,
       alpha: false,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: preserve,

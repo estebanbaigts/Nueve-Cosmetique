@@ -3,14 +3,18 @@
  *
  * - The **world** (fluid, water, matters, raymarched glass) is soft by nature
  *   and is the costly part: its resolution adapts to the device, from the
- *   tier's starting value down to `minWorld`, from measured frame times.
+ *   tier's starting value down to `minWorld`, from measured frame times. It is
+ *   enlarged to the screen with a Catmull-Rom filter (composite.glsl), so a
+ *   world at 0.75 of the screen still reads crisp.
  * - The **screen** (type, its reflection, the product models' edges) must stay
- *   sharp: it is drawn at the device pixel ratio up to `maxDpr`, and the
- *   adaptive loop only lowers it after the world has reached its floor, never
- *   below one device pixel per CSS pixel.
+ *   sharp: it is drawn at the device pixel ratio up to `maxDpr` and is never
+ *   lowered by the adaptive loop on the high and medium tiers (text is never
+ *   blurred to save time). Only the low tier may give it up, never below one
+ *   device pixel per CSS pixel.
  *
- * Tiers also select shader defines (fbm octaves, raymarch steps, bottle
- * reflections in the pool) and whether the product models are reflected.
+ * Tiers also select shader defines (fbm octaves, raymarch steps, layers of the
+ * milk volume, bottle reflections in the pool) and the product layer's
+ * reflection and transmission resolutions.
  */
 export type QualityTier = 'high' | 'medium' | 'low';
 
@@ -37,9 +41,9 @@ export function pickQuality(width: number, height: number, nav: NavigatorHints):
   const memory = nav.deviceMemory ?? 8;
   const cores = nav.hardwareConcurrency ?? 8;
   if (nav.connection?.saveData || memory <= 2 || cores <= 2)
-    return { tier: 'low', world: 0.75, minWorld: 0.5, maxDpr: 1.5 };
-  if (small) return { tier: 'medium', world: 1, minWorld: 0.6, maxDpr: 2 };
-  return { tier: 'high', world: 1.15, minWorld: 0.6, maxDpr: 2 };
+    return { tier: 'low', world: 0.85, minWorld: 0.55, maxDpr: 1.5 };
+  if (small) return { tier: 'medium', world: 1.25, minWorld: 0.7, maxDpr: 2 };
+  return { tier: 'high', world: 1.5, minWorld: 0.75, maxDpr: 2 };
 }
 
 /** Resolution of the two layers, in device pixels per CSS pixel. */
@@ -49,16 +53,22 @@ export interface Resolution {
 }
 
 /**
- * Adapts the resolution to the measured frame time: the world first, in small
- * steps, down to its floor; then, only if that is not enough, the screen
- * layers, never below 1. It also raises the world again when frames stay well
- * within budget, so a passing stall does not leave the picture soft.
+ * Adapts the resolution to the measured frame time. Changes are rare and
+ * small, so they do not show while scrolling:
+ * - a window of 45 frames is averaged; the resolution only drops after two
+ *   slow windows in a row, and only rises after four fast ones;
+ * - the window that follows a change is ignored (the change itself costs);
+ * - the world moves first, in steps of a tenth, down to its floor;
+ * - the screen layers move only on the low tier, and never below 1.
  */
 export class AdaptiveScale {
   private acc = 0;
   private frames = 0;
   private worldK = 1;
   private screenK = 1;
+  private slow = 0;
+  private fast = 0;
+  private skip = 0;
   private readonly profile: QualityProfile;
   private readonly budget: number;
   /** Device pixel ratio of the screen (updated on resize: zoom, moving windows). */
@@ -89,17 +99,34 @@ export class AdaptiveScale {
     const avg = this.acc / this.frames;
     this.acc = 0;
     this.frames = 0;
+    if (this.skip > 0) {
+      this.skip -= 1;
+      return false;
+    }
     const before = this.resolution();
     if (avg > this.budget) {
+      this.fast = 0;
+      this.slow += 1;
+      if (this.slow < 2) return false;
+      this.slow = 0;
       if (before.world > this.profile.minWorld + 1e-3)
-        this.worldK = Math.max(0.1, this.worldK - 0.12);
-      else this.screenK = Math.max(0.5, this.screenK - 0.15);
+        this.worldK = Math.max(0.1, this.worldK - 0.1);
+      else if (this.profile.tier === 'low') this.screenK = Math.max(0.5, this.screenK - 0.15);
     } else if (avg < this.budget * 0.6) {
+      this.slow = 0;
+      this.fast += 1;
+      if (this.fast < 4) return false;
+      this.fast = 0;
       if (this.screenK < 1) this.screenK = Math.min(1, this.screenK + 0.15);
-      else this.worldK = Math.min(1, this.worldK + 0.06);
+      else this.worldK = Math.min(1, this.worldK + 0.05);
+    } else {
+      this.slow = 0;
+      this.fast = 0;
     }
     const after = this.resolution();
-    return after.world !== before.world || after.screen !== before.screen;
+    const changed = after.world !== before.world || after.screen !== before.screen;
+    if (changed) this.skip = 1;
+    return changed;
   }
 }
 

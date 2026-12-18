@@ -64,7 +64,8 @@ describe('opening', () => {
     const next = defaultStage();
     texture('fr')(next, ctx(0));
     expect(end.clar).toBe(1);
-    expect(end.camP).toEqual(next.camP.map((v, i) => (i === 0 ? v + 0.12 : v)));
+    expect(end.camP).toEqual(next.camP);
+    expect(end.camT).toEqual(next.camT);
     expect(end.bottles[0]?.a).toBe(0);
   });
 });
@@ -106,7 +107,8 @@ describe('collection', () => {
   it('brings the selected package to the centre, in front', () => {
     const st = defaultStage();
     collection(() => ({ slot: 2, changedAt: 0 }))(st, ctx(0.8));
-    expect(st.bottles[2]).toMatchObject({ x: 0, z: -0 });
+    expect(st.bottles[2]?.x).toBe(0);
+    expect(st.bottles[2]?.z).toBe(0);
     expect(Math.abs(st.bottles[0]?.x ?? 0)).toBeGreaterThan(0);
     expect(st.flA).toBe(1);
   });
@@ -139,23 +141,66 @@ describe('ritual', () => {
   });
 });
 
+describe('each matter is its own picture', () => {
+  const at = [0.05, 0.3, 0.55, 0.86];
+  const stages = at.map((pr) => {
+    const st = defaultStage();
+    const spec = texture('fr')(st, ctx(pr));
+    return { st, spec };
+  });
+  it('has its own camera', () => {
+    for (let i = 0; i < 4; i++)
+      for (let j = i + 1; j < 4; j++) {
+        const a = stages[i]?.st;
+        const b = stages[j]?.st;
+        const d = a && b ? Math.hypot(...a.camP.map((v, k) => v - (b.camP[k] ?? 0))) : 0;
+        expect(d).toBeGreaterThan(0.3);
+      }
+  });
+  it('sets its word in its own place', () => {
+    const places = stages.map(({ spec }) =>
+      spec?.kind === 'title' ? `${spec.x}:${spec.y}:${spec.align ?? 'center'}` : '',
+    );
+    expect(new Set(places).size).toBe(4);
+  });
+  it('reflects the word only where the surface is a mirror (water, oil)', () => {
+    const refl = stages.map(({ st }) => st.refA);
+    expect(refl[0]).toBeGreaterThan(0.9);
+    expect(refl[1]).toBeLessThan(0.05);
+    expect(refl[2]).toBeGreaterThan(0.3);
+    expect(refl[3]).toBeLessThan(0.05);
+  });
+  it('turns to light ink on the dark oil', () => {
+    const ink = stages[2]?.st.wInk ?? [0, 0, 0];
+    expect(ink[0] * 0.3 + ink[1] * 0.59 + ink[2] * 0.11).toBeGreaterThan(0.5);
+  });
+});
+
 describe('titles on the water', () => {
-  const cases: [string, SceneFn, number][] = [
-    ['hero', opening, 0],
-    ['matter', texture('fr'), 0.5],
-    ['reveal', reveal('fr', getProduct('serum')), 1],
-    ['collection', collection(() => ({ slot: 0, changedAt: -10 })), 0.6],
-    ['collection glow', collection(() => ({ slot: 2, changedAt: -10 })), 0.6],
-    ['finale', finale, 0.9],
-    ['product', productStage(getProduct('glow'), () => 0), 0],
+  // [name, scene, progress, reflected?]: the reflection is editorial, not systematic
+  const cases: [string, SceneFn, number, boolean][] = [
+    ['hero', opening, 0, true],
+    ['water', texture('fr'), 0.05, true],
+    ['oil', texture('fr'), 0.55, true],
+    ['milk', texture('fr'), 0.3, false],
+    ['balm', texture('fr'), 0.86, false],
+    ['reveal', reveal('fr', getProduct('serum')), 1, true],
+    ['collection', collection(() => ({ slot: 0, changedAt: -10 })), 0.6, false],
+    ['collection glow', collection(() => ({ slot: 2, changedAt: -10 })), 0.6, false],
+    ['finale', finale, 0.9, false],
+    ['product', productStage(getProduct('glow'), () => 0), 0, true],
   ];
-  for (const [name, scene, pr] of cases)
+  for (const [name, scene, pr, reflected] of cases)
     for (const mobile of [false, true])
-      it(`${name} (${mobile ? 'mobile' : 'desktop'}): the title stands below the horizon`, () => {
+      it(`${name} (${mobile ? 'mobile' : 'desktop'}): ${reflected ? 'a reflected title stands below the horizon' : 'no reflection'}`, () => {
         const st = defaultStage();
         const spec = scene(st, ctx(pr, mobile));
         expect(spec).not.toBeNull();
-        expect(st.refA).toBe(1);
+        if (!reflected) {
+          expect(st.refA).toBeLessThan(0.05);
+          return;
+        }
+        expect(st.refA).toBeGreaterThan(0.3);
         if (spec) expect(lineOf(spec, mobile)).toBeGreaterThan(horizonFrac(st) + 0.03);
       });
 });

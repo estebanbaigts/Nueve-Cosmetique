@@ -23,8 +23,13 @@ float footD(vec3 hp, int i) {
 vec3 poolNormal(vec3 hp) {
   vec2 x = hp.xz, g = vec2(0);
   float far = smoothstep(14., 3., length(hp - camP));
-  g += .016 * vec2(cos(x.x * 2.3 + T * .32), cos(x.y * 3.1 - T * .24));
-  g += .006 * far * vec2(cos(x.y * 6. + x.x * 1.7 + T * .45), cos(x.x * 5.2 - T * .5));
+  // viscosity: water moves freely, oil slowly, the balm hardly at all
+  float vis = 1. - .45 * mW.z - .85 * mW.w;
+  g += .016 * vis * vec2(cos(x.x * 2.3 + T * .32), cos(x.y * 3.1 - T * .24));
+  g += .006 * far * vis * vec2(cos(x.y * 6. + x.x * 1.7 + T * .45), cos(x.x * 5.2 - T * .5));
+  // the living surface of clear water: fine crossing ripples, faded with distance
+  g += .0045 * far * mW.x * vec2(cos(x.x * 9.7 + x.y * 3.1 + T * .8) + cos(x.x * 4.3 - x.y * 12.5 - T * .7) * .6,
+                                  cos(x.y * 11.3 - x.x * 2.2 - T * .75) + cos(x.y * 5.1 + x.x * 10.6 + T * .65) * .6);
   for (int i = 0; i < NB; i++) {
     if (bR[i].y < .01) continue;
     float d = max(footD(hp, i), 0.);
@@ -49,60 +54,91 @@ vec3 poolNormal(vec3 hp) {
 }
 
 // What lies under the surface: an opaque milk pool in the studio scenes, or
-// clear pearly water carrying the matters (clar). The refracted ray meets a
-// plane below the surface; the matters are drawn on it in world space, so
-// they keep their place and their perspective as the camera moves.
+// clear water carrying the matters (clar). The refracted ray meets a plane
+// below the surface; the matters are drawn in world space, so they keep their
+// place and their perspective as the camera moves. Each matter has its own
+// physical behaviour, not a recolouring of the same field:
+//   water: transparency, depth, caustics · milk: a scattering volume ·
+//   oil: dark amber depth and floating lenses · balm: an opaque, folded cream.
 float OILM = 0.;
+float BALMM = 0.;
+vec3 BALMN = vec3(0, 1, 0);
 vec3 poolBody(vec3 hp, vec3 rd, vec3 n) {
   vec3 milk = mix(MILK, MILK * mix(vec3(1), bgT, .6), clamp(bgA + .2, 0., 1.)) * .93;
   OILM = 0.;
+  BALMM = 0.;
   if (clar < .002) return milk;
   vec3 tr = refract(rd, n, .75);
   float t = .6 / max(-tr.y, .1);
   vec2 q = hp.xz + tr.xz * t;
   float path = clamp(t * .3, 0., 1.);
-  vec3 wat = mix(vec3(.88, .93, .93), vec3(.62, .73, .77), path);
-  wat = mix(wat, wat * mix(vec3(1), bgT, .55), .6);
-  // water: caustics on the floor, fading with distance (no shimmer far away)
-  // (under an oil drop the caustics are seen through its lens: magnified, bent)
+  // clear water: pale where it is shallow, a cool depth further away
+  vec3 wat = mix(vec3(.86, .92, .92), vec3(.5, .64, .7), path);
+  wat = mix(wat, wat * mix(vec3(1), bgT, .55), .5);
+  // milk: the water around is a little cooler and darker, so the white has volume
+  wat = mix(wat, mix(vec3(.6, .7, .76), vec3(.36, .46, .55), path), mW.y * .9);
+  // oil: a deep amber body, darker with distance (the light is held by the oil)
+  vec3 amber = mix(vec3(.8, .55, .24), vec3(.3, .15, .05), smoothstep(.05, .95, path));
+  // the oil is never one flat colour: slow, broad variations of thickness
+  amber *= .82 + .36 * fbm(q * .45 + vec2(T * .01, 0));
+  wat = mix(wat, amber, mW.z * .94);
   vec2 og = vec2(0);
   float of = mW.z > .002 ? oilF(hp.xz + tr.xz * .06, og) : 0.;
-  float lens = smoothstep(.95, 1.35, of) * mW.z;
-  if (mW.x + mW.y + mW.z + mW.w > .002) {
-    // a bounded, smooth shift: a soft magnifying lens, never fine lace
-    vec2 cq = q - og / (1. + length(og)) * .14 * lens;
-    float other = max(max(mW.y, mW.w), mW.z * .6);
-    wat += causticF(cq) * (.08 + .1 * mW.x) * (1. - path * .8) * (1. - .75 * other) * (1. + lens * .9);
+  float lens = smoothstep(.96, 1.12, of) * mW.z;
+  if (mW.x + mW.y + mW.z > .002) {
+    // under an oil drop the floor is seen through its lens: magnified, bent
+    vec2 cq = q - og / (1. + length(og)) * .16 * lens;
+    float ca = causticF(cq) * (1. - path * .85);
+    vec3 cc = mix(vec3(1., .99, .95), vec3(1., .78, .42), mW.z);
+    wat += ca * cc * (.035 + .085 * mW.x + .05 * mW.z) * (1. - .8 * mW.y) * (1. + lens * 2.);
   }
-  float mk = mW.y > .002 ? milkF(q, mW.y) : 0.;
-  wat = mix(wat, vec3(.99, .98, .97), mk * .95);
-  if (mW.w > .002) {
-    // the ribbon has body: a sheen from its slope
-    float bw = fbm(q * .9 + T * .03);
-    float bs = spreadM(q, mW.w, 5.3);
-    float bm = balmF(q, bw) * bs;
-    float bx = balmF(q + vec2(.03, 0), bw) * bs - bm;
-    float bz = balmF(q + vec2(0, .03), bw) * bs - bm;
-    float sh = clamp(.5 + (bx - bz) * 2.2, 0., 1.);
-    vec3 bc = mix(vec3(.9, .72, .68), vec3(1., .9, .86), sh);
-    wat = mix(wat, bc, bm * .88);
+  if (mW.y > .002) {
+    vec4 mv = milkVol(hp.xz, tr, mW.y);
+    wat = wat * (1. - mv.a) + mv.rgb;
   }
   if (mW.z > .002) {
-    // oil floats: golden lenses that tint and magnify what lies beneath, a
-    // bright meniscus at the edge and one soft highlight; never an opaque disc
+    // a lens of oil: clearer and warmer than the body (it focuses the light),
+    // a thin dark line just inside its edge, and a bright crescent of meniscus
+    // on the side that faces the light. No flat disc, no centred highlight.
     float f = of;
-    vec2 g = og;
-    float om = lens;
-    vec3 dn = normalize(vec3(-g.x * .012, 1., -g.y * .012));
-    vec3 tint = mix(vec3(1., .8, .45), vec3(1.04, .93, .72), smoothstep(1.2, 3., f));
-    vec3 oc = wat * tint * (.96 + .08 * dn.y);
-    oc += pow(max(dot(reflect(rd, dn), normalize(vec3(-.3, .8, .5))), 0.), 40.) * .4;
-    float rim = smoothstep(.92, 1.02, f) * (1. - smoothstep(1.02, 1.25, f));
-    wat = mix(wat, oc, om * .92);
-    wat += rim * mW.z * vec3(.12, .1, .06);
-    OILM = om;
+    vec2 g = og / (f * f + 1e-3);
+    vec3 dn = normalize(vec3(-g.x * .05, 1., -g.y * .05));
+    vec2 Ld = normalize(rot(-lightA) * vec2(-.55, -.8));
+    vec3 inner = wat * vec3(1.12, 1.05, .9) + vec3(.06, .04, .01) * smoothstep(1.1, 3., f);
+    float edgeIn = smoothstep(1.02, 1.1, f) * (1. - smoothstep(1.1, 1.4, f));
+    inner *= 1. - .14 * edgeIn;
+    float face = clamp(dot(normalize(-og + 1e-5), Ld) * .5 + .5, 0., 1.);
+    float rim = smoothstep(.93, 1.0, f) * (1. - smoothstep(1.0, 1.06, f));
+    vec3 oc = inner + strip(reflect(rd, dn)) * .22 * smoothstep(1.05, 1.6, f);
+    wat = mix(wat, oc, lens);
+    wat += rim * mW.z * vec3(1., .84, .55) * (.03 + .42 * face * face * face);
+    OILM = lens;
   }
-  return mix(milk, wat, clar);
+  vec3 c = mix(milk, wat, clar);
+  if (mW.w > .002) {
+    // balm: the surface itself turns to a thick cream (opaque, satin)
+    vec2 bq = hp.xz;
+    float cov = smoothstep(0., .5, mW.w * 4.4 - length(bq - MSRC) - (fbm(bq * 1.3 + 5.3) - .5) * 1.1);
+    if (cov > .001) {
+      float e = .025, h = balmH(bq);
+      float hx = balmH(bq + vec2(e, 0)) - h, hz = balmH(bq + vec2(0, e)) - h;
+      vec3 bn = normalize(vec3(-hx / e * .16, 1., -hz / e * .16));
+      vec3 L = normalize(vec3(-.45, .75, .5));
+      L.xz = rot(-lightA) * L.xz;
+      float dif = clamp((dot(bn, L) + .35) / 1.35, 0., 1.);
+      float ao = mix(.72, 1., smoothstep(.05, .75, h));
+      vec3 base = mix(vec3(.93, .76, .71), vec3(1., .92, .88), smoothstep(.2, .9, h));
+      vec3 shadow = vec3(.84, .66, .61);
+      vec3 bc = mix(shadow, base, dif) * ao;
+      float spec = pow(max(dot(reflect(rd, bn), L), 0.), 14.);
+      bc += spec * .16 * vec3(1., .96, .93);
+      bc += pow(1. - max(dot(-rd, bn), 0.), 3.) * .1 * vec3(1., .93, .9);
+      c = mix(c, bc, cov);
+      BALMM = cov;
+      BALMN = bn;
+    }
+  }
+  return c;
 }
 
 float PFRES = 0.; // reflectivity of the water at the last poolSimple() call
@@ -119,8 +155,11 @@ vec3 poolSimple(vec3 hp, vec3 rd, out vec3 n) {
   vec3 refl = wallC(q * R.y + .5 * R, q);
   WORDIN = wi;
   vec3 base = poolBody(hp, rd, n);
+  // over the oil the sky is seen through a warm film
+  refl = mix(refl, refl * vec3(.86, .68, .45), mW.z);
   float f0 = mix(.25, .05, clar);
-  float fres = (f0 + (1. - f0) * pow(1. - max(dot(-rd, n), 0.), 4.)) * (1. - .45 * OILM);
+  // oil lenses and the satin balm reflect less than the open water
+  float fres = (f0 + (1. - f0) * pow(1. - max(dot(-rd, n), 0.), 4.)) * (1. - .45 * OILM) * (1. - .88 * BALMM);
   for (int i = 0; i < NB; i++) {
     if (bR[i].y < .01 || halo < .002) continue;
     vec2 d = hp.xz - bP[i].xz;

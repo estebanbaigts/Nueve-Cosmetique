@@ -136,3 +136,32 @@ Chronological record of the work on NUVÉ: what was done, why, which files chang
 - `npm run build` passed. The product layer is its own chunk (ProductLayer, 666 kB, about 170 kB gzip), loaded after the opening; the initial bundle is unchanged in size (399 kB).
 - `npm run test:e2e`: 34 passed (17 desktop, 17 mobile), software WebGL.
 - Visual: lab comparison sheets; reveal at six progress points; the five collection presets; finale; ritual (the first placement covered two intentions: moved right, under the total, and smaller); all 15 stills reviewed one by one (four re-rendered after fixes). Software WebGL only; frame rate on real GPUs not measured.
+
+---
+
+## 2026-12-18 — Finishing pass: distinct scenes, editorial reflections, sharper rendering
+
+**Audit (code and captures, not the documents)**
+
+- Every scene after the opening used one composition: a pale picture, a large centred serif title, a full mirror reflection under it, the product in the middle. Milk and oil were hard to tell apart; in the collection, the reveal and the product page the title was cut by the bottle.
+- Milk barely visible; oil drawn as flat coins; balm a flat smear under clear water.
+- The world was rendered at 1.15 device px per CSS px (high) and stretched bilinearly to a 2× screen; the adaptive loop could also lower the screen layers (the type) and stepped every 45 frames. No MSAA on dense screens.
+
+**Done**
+
+- Matters (`surfaces.glsl`, `studio.glsl`, `scenes.ts`): one look per matter — camera, light, ink, place of the word, reflection amount — blended by the scroll weights. Water: grazing view, depth, fine crossing ripples, calm two-scale caustics. Milk: a volume integrated over several depths, seen from above. Oil: deep amber body, viscous swell, transparent lenses with an edge line and a crescent meniscus, light ink. Balm: the surface becomes an opaque folded cream lit by its own normals, satin, no reflection.
+- Reflections: per scene (see ART_DIRECTION); drawn out, broken by the water, soft from the line, capped at 45 %.
+- Collection: left column for the page (menu, name, line, price, action), one campaign framing per product on the right, the range in the depth behind it; portrait for the jar.
+- Reveal: the last shot leaves the serum right of centre, its name at left; the backlit beat darkens the room.
+- Ritual: larger products, staggered in depth, raking light.
+- Conclusion: warmer light; the wordmark is no longer reflected (the opening keeps that signature).
+- Product page: the name at left, never behind the glass, soft reflection.
+- Materials: lacquered polished silver, brushed aluminium with circular grooves (faded under a pixel), warmer polished gold, dispersion on clear and amber glass. The 15 stills were rendered again.
+- Rendering: world 1.5 / 1.25 / 0.85 by tier, Catmull-Rom enlargement, adaptive loop with hysteresis and a cool-down, type never lowered on high and medium, MSAA kept on dense screens (not on low), transmission 0.75 and model reflection 0.5 of the screen on high.
+- Removed the slow lateral drift of the matter camera (no permanent camera movement).
+
+**Verification**
+
+- `npm run lint`, `npm run typecheck`, `npm test` (10 files, 71 tests; the scene tests now check that each matter has its own camera and type place, and which titles are reflected), `npm run build`, `npm run test:e2e` (34 passed: 17 desktop, 17 mobile, software WebGL).
+- Visual: before/after sheets in `docs/review/` at 1440×900 and 390×844, plus transition sequences. SwiftShader only.
+- **Not measured on a GPU**: there is none in the container and no owner's machine was reachable. Relative software costs are in KNOWN_LIMITATIONS.

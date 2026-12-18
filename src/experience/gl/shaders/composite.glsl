@@ -43,8 +43,29 @@ float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
 vec3 toDisplay(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 
+// Catmull-Rom upscaling in five bilinear taps: when the world is drawn below
+// the screen's resolution, it is enlarged without the bilinear softness.
+vec3 worldSharp(vec2 uv) {
+  vec2 size = vec2(textureSize(WORLD, 0));
+  if (size.x >= R.x * .98) return textureLod(WORLD, uv, 0.).rgb;
+  vec2 sp = uv * size, tp = floor(sp - .5) + .5, f = sp - tp;
+  vec2 w0 = f * (-.5 + f * (1. - .5 * f));
+  vec2 w1 = 1. + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (.5 + f * (2. - 1.5 * f));
+  vec2 w3 = f * f * (-.5 + .5 * f);
+  vec2 w12 = w1 + w2;
+  vec2 t12 = (tp + w2 / w12) / size, t0 = (tp - 1.) / size, t3 = (tp + 2.) / size;
+  vec3 c = textureLod(WORLD, vec2(t12.x, t0.y), 0.).rgb * (w12.x * w0.y) +
+           textureLod(WORLD, vec2(t0.x, t12.y), 0.).rgb * (w0.x * w12.y) +
+           textureLod(WORLD, t12, 0.).rgb * (w12.x * w12.y) +
+           textureLod(WORLD, vec2(t3.x, t12.y), 0.).rgb * (w3.x * w12.y) +
+           textureLod(WORLD, vec2(t12.x, t3.y), 0.).rgb * (w12.x * w3.y);
+  float ws = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+  return clamp(c / ws, 0., 1.);
+}
+
 vec3 world(vec2 uv) {
-  if (dof < .02) return texture(WORLD, uv).rgb;
+  if (dof < .02) return worldSharp(uv);
   // a few taps at a coarser level of the mip chain: a soft, round bokeh
   float lod = dof * 3.2;
   vec2 r = exp2(lod) * 1.2 / vec2(textureSize(WORLD, 0));
@@ -83,18 +104,23 @@ void main() {
         vec3 r = w - camP;
         vec2 q = vec2(dot(r, CR), dot(r, CU)) * camF / max(dot(r, CW), .01);
         float below = wl - p.y;
-        // the surface bends the image: a little at the line, more further down
-        q += nrm * (.008 + below * .3);
+        // on moving water a reflection is drawn out downward and broken
+        // sideways by the ripples; it is never a clean mirror image
+        q.y = wl + (q.y - wl) * .84;
+        q += nrm * vec2(.02 + below * .55, .006 + below * .25);
         vec2 uvr = typeUV(q);
         if (uvr.y > 0. && uvr.y < 1. && uvr.x > 0. && uvr.x < 1.) {
-          float soft = smoothstep(0., .22, below);
-          vec2 s = textureLod(W, uvr, soft * 2.5).rg;
-          float v = mix(s.r, min(s.g * 1.1, 1.), soft);
+          // soft from the line itself, softer as it goes down
+          float soft = smoothstep(0., .18, below);
+          vec2 s = textureLod(W, uvr, .7 + soft * 2.6).rg;
+          float v = mix(s.r, min(s.g * 1.1, 1.), .35 + .65 * soft);
           // the reflection keeps the dissolve of the letters
           v *= 1. - smoothstep(0., .35, wTh + melt * .4);
-          float a = refA * wA * v * clamp(water * 1.25, 0., 1.) * exp(-below * 3.) * .62;
+          // the surface erases it in places: where it tilts away from the letters
+          float erase = clamp(1. - abs(nrm.y) * 22., .35, 1.);
+          float a = refA * wA * v * clamp(water * 1.25, 0., 1.) * exp(-below * 4.) * .5 * erase;
           // a reflection is the letter's colour seen through the water's own
-          c = mix(c, mix(wInk, c, .38), clamp(a, 0., .6));
+          c = mix(c, mix(wInk, c, .42), clamp(a, 0., .45));
         }
       }
     }
