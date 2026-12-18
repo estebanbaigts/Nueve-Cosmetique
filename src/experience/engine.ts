@@ -125,6 +125,15 @@ export class Engine {
     return this.quality.tier;
   }
   private frames = 0;
+  /** `?fps`: a small meter of the real frame rate, for checking a device. */
+  private hud: FrameMeter | null =
+    typeof location !== 'undefined' && new URLSearchParams(location.search).has('fps')
+      ? new FrameMeter()
+      : null;
+  /** Rung of the adaptive ladder (0 = full quality) and effects level (diagnostics). */
+  get adaptiveLevel() {
+    return { level: this.adaptive.level, effects: this.adaptive.effects };
+  }
   get frameCount() {
     return this.frames;
   }
@@ -163,6 +172,7 @@ export class Engine {
           instant: this.snap || this.reduced,
         });
         this.products = layer;
+        layer.setEffects(this.adaptive.effects);
         this.resize();
         layer.preload(0);
       })
@@ -238,6 +248,8 @@ export class Engine {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('pointermove', this.onPointer);
+    this.hud?.dispose();
+    this.hud = null;
     this.products?.dispose();
     this.products = null;
     this.renderer.dispose();
@@ -274,10 +286,16 @@ export class Engine {
       px(window.innerWidth, res.world),
       px(window.innerHeight, res.world),
     );
+    this.products?.setEffects(this.adaptive.effects);
     this.products?.setSize(w, h);
     this.type.resize(w, h);
+    this.typeSize += 1;
     this.redrawType(this.shownSpec);
   }
+
+  private introWordKey = '';
+  /** Bumped on every resize: the type canvas is redrawn at its new size. */
+  private typeSize = 0;
 
   private redrawType(spec: TypeSpec | null): void {
     if (!this.fontsReady) return;
@@ -408,6 +426,10 @@ export class Engine {
       this.renderer.render(st, this.time, pointer, window.innerHeight, this.type, SCREEN_PASS);
     }
     this.frames += 1;
+    this.hud?.tick(now, () => {
+      const r = this.adaptive.resolution();
+      return `${this.quality.tier} · rung ${this.adaptive.level} · world ${r.world.toFixed(2)} · screen ${r.screen.toFixed(2)}`;
+    });
     if (!this.manualClock && this.adaptive.sample(dt)) this.resize();
   }
 
@@ -462,7 +484,11 @@ export class Engine {
     if (b) b.reveal = smooth(cl((et - 1.5) / 1.7));
     // once the word has set, the fluid below it settles into a mirror of water
     st.flA = smooth(cl((et - 2.3) / 1.0));
-    if (this.fontsReady) {
+    // the full-screen type canvas is redrawn and uploaded only when the word moves
+    // (its letters spread from 0.8 s to 2.7 s, the accent drops until 2.9 s)
+    const wordKey = `${sp.toFixed(5)}:${k.toFixed(5)}:${mobile}:${this.typeSize}`;
+    if (this.fontsReady && wordKey !== this.introWordKey) {
+      this.introWordKey = wordKey;
       this.type.draw({ kind: 'wordmark', sp, k }, mobile);
       this.renderer.uploadType(this.type.canvas);
     }
@@ -483,5 +509,41 @@ export class Engine {
       this.redrawType(HERO_WORDMARK);
       this.onIntroEnd();
     }
+  }
+}
+
+/**
+ * `?fps`: frames per second and the slowest frame of the last half second,
+ * with the quality the adaptive loop has settled on. Not shown otherwise.
+ */
+class FrameMeter {
+  private readonly el = document.createElement('div');
+  private count = 0;
+  private worst = 0;
+  private since = 0;
+  private prev = 0;
+  constructor() {
+    const el = this.el;
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText =
+      'position:fixed;left:8px;bottom:8px;z-index:9999;padding:4px 8px;font:11px/1.4 ui-monospace,monospace;' +
+      'background:rgba(20,16,18,.72);color:#fbf1e2;border-radius:4px;pointer-events:none;white-space:pre';
+    document.body.appendChild(el);
+  }
+  tick(now: number, detail: () => string): void {
+    if (this.prev) this.worst = Math.max(this.worst, now - this.prev);
+    this.prev = now;
+    this.count += 1;
+    if (!this.since) this.since = now;
+    const span = now - this.since;
+    if (span < 500) return;
+    const fps = (this.count * 1000) / span;
+    this.el.textContent = `${fps.toFixed(0)} fps · worst ${this.worst.toFixed(1)} ms\n${detail()}`;
+    this.count = 0;
+    this.worst = 0;
+    this.since = now;
+  }
+  dispose(): void {
+    this.el.remove();
   }
 }

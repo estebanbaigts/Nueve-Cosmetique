@@ -12,7 +12,18 @@ void main() {
   CU = cross(CR, CW);
   vec3 rd = normalize(p.x * CR + p.y * CU + camF * CW);
 
-  vec3 c = wallC(fc, p);
+  float tf = 1e5;
+  if (flA > .001 && rd.y < -1e-4) {
+    tf = (flY - camP.y) / rd.y;
+    if (tf < 0.) tf = 1e5;
+  }
+  int hi;
+  float th = marchAll(camP, rd, 40., hi);
+
+  // The backdrop is the costliest thing here (five fbm). Where the water covers
+  // it completely it is not drawn: it is only seen there through its reflection.
+  bool hidden = tf < 1e4 && th >= tf && flA > .999 && drop.z <= 0.;
+  vec3 c = hidden ? vec3(0) : wallC(fc, p);
   // surface info: flow of the backdrop, no water, the type visible except behind the drop
   vec4 sv = vec4(WARP * .5 + .5, 0., 1. - DROPC);
 
@@ -26,14 +37,6 @@ void main() {
       c = mix(c, c * bL[i] * 1.06, .45 * exp(-hd * hd) * bR[i].y * (1. - flA));
     }
   }
-
-  float tf = 1e5;
-  if (flA > .001 && rd.y < -1e-4) {
-    tf = (flY - camP.y) / rd.y;
-    if (tf < 0.) tf = 1e5;
-  }
-  int hi;
-  float th = marchAll(camP, rd, 40., hi);
 
   if (hi >= 0 && th < tf) {
     vec3 w = camP + rd * th;

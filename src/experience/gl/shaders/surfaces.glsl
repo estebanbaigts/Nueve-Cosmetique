@@ -73,10 +73,14 @@ vec4 milkVol(vec2 sq, vec3 tr, float w) {
     vec2 r = q - MSRC;
     float ang = (.45 + fi * .5) * exp(-dot(r, r) * .3) * sin(t * .9 + fi * 1.7);
     q = MSRC + rot(-ang) * r;
+    // the warp and the plumes are broad: two octaves are enough for them
+    int fo = FOCT;
+    FOCT = 2;
     vec2 v = vec2(fbm(q * .75 + vec2(t, fi * 3.)), fbm(q * .75 + vec2(3.1 + fi, -t)));
-    float m = fbm(q * (.85 + fi * .45) + 2.6 * v + vec2(-t, t * .6));
     // plumes, with clear water between them
     float plume = smoothstep(.36, .6, fbm(q * .38 + vec2(fi * .7, t * .5) + 11.));
+    FOCT = fo;
+    float m = fbm(q * (.85 + fi * .45) + 2.6 * v + vec2(-t, t * .6));
     float dens = smoothstep(.4 + fi * .04, .62, m) * (.3 + .7 * plume);
     float rid = 1. - abs(m * 2. - 1.);
     dens = max(dens, pow(rid, 6.) * .55 * (.3 + fi) * plume);

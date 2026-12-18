@@ -165,3 +165,29 @@ Chronological record of the work on NUVÉ: what was done, why, which files chang
 - `npm run lint`, `npm run typecheck`, `npm test` (10 files, 71 tests; the scene tests now check that each matter has its own camera and type place, and which titles are reflected), `npm run build`, `npm run test:e2e` (34 passed: 17 desktop, 17 mobile, software WebGL).
 - Visual: before/after sheets in `docs/review/` at 1440×900 and 390×844, plus transition sequences. SwiftShader only.
 - **Not measured on a GPU**: there is none in the container and no owner's machine was reachable. Relative software costs are in KNOWN_LIMITATIONS.
+
+---
+
+## 2026-12-18 — Fluidity and frame rate
+
+**Audit**
+
+- On the matter scenes the backdrop (five fbm) was computed under the water, where it is entirely hidden, and computed again for the reflection; the milk volume evaluated twenty fbm per pixel.
+- The world started at 1.5 device px per CSS px on high (2160×1350 for a 1440×900 Retina screen) and the adaptive loop needed two windows of 45 frames per tenth: 10 to 25 seconds of stutter on a weak device before it settled.
+- The product layer draws four passes per frame (mirror, its transmission, transmission, models): the heaviest part of the collection, ritual and finale scenes.
+- During the opening the full-screen type canvas (with a blur filter) was redrawn and uploaded every frame, even while the word did not move.
+
+**Done**
+
+- `main.glsl`: the backdrop is skipped where the water covers it.
+- `common.glsl`: `FOCT` lowers the octaves of soft content (reflection and matters one less, milk warp and plumes two).
+- `quality.ts`: lower starting world (1.25 / 1.0 / 0.75), floors 0.65 / 0.6 / 0.5; the adaptive loop is a ladder (product effects, world, model reflection, then the screen on low only), 24-frame trimmed windows, jumps when very slow, slow climb with a growing hold-off. New unit tests (`quality.test.ts`).
+- `ProductLayer.ts`: `setEffects()` lowers transmission and mirror by a third (mirror redrawn every other frame), then gives up the mirror.
+- `engine.ts`: the opening redraws its type only when the word moves; `?fps` meter.
+
+**Verification**
+
+- Lint, typecheck, unit tests (11 files, 80 tests), build, e2e (34 passed).
+- Before/after captures at 1440×900: water, oil, the scenes with products unchanged to the eye; milk and balm differ slightly in detail, same look.
+- Adaptive loop observed in SwiftShader without a forced profile: it went down to the world floor and gave up the model reflection, the screen stayed at full resolution.
+- **Not measured on a GPU.** Relative software costs in KNOWN_LIMITATIONS.

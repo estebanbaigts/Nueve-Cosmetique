@@ -69,6 +69,7 @@ export function ExperienceProvider({ children, quality, preserve }: Props) {
         models: () => e.modelsReady,
         foot: () => e.footprints,
         resolution: () => e.resolution,
+        adaptive: () => e.adaptiveLevel,
         manual: (on: boolean) => e.setManualClock(on),
         advance: (s: number) => e.advance(s),
       };

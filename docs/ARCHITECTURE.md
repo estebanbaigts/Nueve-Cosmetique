@@ -77,11 +77,15 @@ The program is linked asynchronously (`KHR_parallel_shader_compile`): the page s
 
 | Tier   | World (device px per CSS px) | World floor | Screen layers (type, models) | Models: transmission / mirror | Canvas MSAA         |
 | ------ | ---------------------------- | ----------- | ---------------------------- | ----------------------------- | ------------------- |
-| high   | 1.5                          | 0.75        | `min(devicePixelRatio, 2)`   | 0.75 / 0.5 of the screen      | yes                 |
-| medium | 1.25                         | 0.7         | `min(devicePixelRatio, 2)`   | 0.5 / 0.33                    | yes                 |
-| low    | 0.85                         | 0.55        | `min(devicePixelRatio, 1.5)` | 0.5 / no reflection           | only under 1.5 dppx |
+| high   | 1.25                         | 0.65        | `min(devicePixelRatio, 2)`   | 0.75 / 0.5 of the screen      | yes                 |
+| medium | 1.0                          | 0.6         | `min(devicePixelRatio, 2)`   | 0.5 / 0.33                    | yes                 |
+| low    | 0.75                         | 0.5         | `min(devicePixelRatio, 1.5)` | 0.5 / no reflection           | only under 1.5 dppx |
 
-The world is enlarged to the screen with a Catmull-Rom filter (five bilinear taps, `worldSharp()` in `composite.glsl`) instead of a bilinear stretch, so a world below the screen's resolution stays crisp. `AdaptiveScale` averages windows of 45 frames: it lowers the world (in tenths, down to its floor) only after two slow windows in a row (above 18 ms), raises it only after four fast ones (under 11 ms), and ignores the window that follows a change, so the resolution does not visibly step while scrolling. The screen layers (the type above all) are never lowered on the high and medium tiers; only the low tier may lower them, never below 1 CSS pixel. `?gl=tier:world[:screen]` forces a fixed profile (tests, packshots, low-power checks).
+The world is enlarged to the screen with a Catmull-Rom filter (five bilinear taps, `worldSharp()` in `composite.glsl`) instead of a bilinear stretch, so a world below the screen's resolution stays crisp.
+
+`AdaptiveScale` moves along a ladder of rungs, from the least to the most visible sacrifice: (1) the product layer's transmission and mirrored passes drop by a third and the mirror is redrawn every other frame; (2) the world goes down a tenth at a time to its floor; (3) the models' reflection in the water is given up; (4) on the low tier only, the screen layers (never below 1 CSS pixel). Frames are averaged over windows of 24 (the three slowest left out, so a one-off hitch does not count). One slow window (over 18 ms) steps down; a very slow one jumps two or three rungs, so a weak device settles within about a second. Stepping up takes five fast windows (under 11 ms), one rung at a time; a rung that proved too slow is held off for about 20 s, then twice as long each time, so a device at the limit does not oscillate. The type is never lowered on the high and medium tiers. `?gl=tier:world[:screen]` forces a fixed profile (tests, packshots, low-power checks). `?fps` shows a small meter (frames per second, slowest frame, tier, rung, resolutions) to check a real device.
+
+The world shader skips what cannot be seen: the backdrop is not computed where the water covers it entirely (it is only seen there through its reflection), and soft content uses fewer fbm octaves (`FOCT`): the reflected backdrop and the matters one less than the tier, the warp and plumes of the milk two. During the opening the full-screen type canvas is redrawn and uploaded only while the word moves.
 
 ## Commerce
 
