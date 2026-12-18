@@ -61,7 +61,7 @@ prototypes/direction-preview/  the approved standalone prototype (reference for 
 ## Shader structure
 
 - `common.glsl`: uniforms, palette, the five tints (slot order), noise and fbm (octaves from the tier).
-- `surfaces.glsl`: `fluid()` (prototype), the matters as fields in the water (`causticF` light of clear water, `milkF` blooming cloud, `oilF` metaball lenses, `balmF` ribbon), each spreading from one source point with its weight (`spreadM`), `word()`, composed by `wallC()`. `studio.glsl` places them on a refracted plane under the water surface (`poolBody`), weighted by `mW`, with `clar` for the clarity of the water and `halo` for the tint around ritual products.
+- `surfaces.glsl`: `fluid()` (prototype), the matters (`causticF` two-scale caustics of clear water, `milkVol` a milk volume integrated over several depths along the refracted ray, `oilF` metaball lenses, `balmH` the height field of a folded cream), each spreading from one source point with its weight, `word()`, composed by `wallC()`. `studio.glsl` (`poolBody`) gives each its physical behaviour: water and milk under the surface, oil lenses floating on it (magnification, edge line, crescent meniscus), the balm replacing the surface itself (opaque, lit by its own normals, satin: the water's reflection is turned down). `mW` weights them, `clar` is the clarity of the water, `halo` the tint around ritual products; the swell slows with the viscosity of the matter.
 - `objects.glsl`: SDFs of the five packages (dropper, pump bottle, amber ribbed bottle, jar, tube), bottle-local transforms, `marchAll()` with bounding spheres.
 - `studio.glsl`: softbox strips, milk pool (waves, rings, meniscus, contact shadows, reflections), label sampling, materials (glass, frosted, amber, opal, satin, silver, gold, pearl).
 - `main.glsl`: camera, wall, water intersection, bottle hit with noise dissolve, the falling serum drop; writes colour and surface info.
@@ -73,7 +73,15 @@ The type is a **screen-space layer**: it is composed over the wall and over the 
 
 The program is linked asynchronously (`KHR_parallel_shader_compile`): the page stays interactive while the driver compiles, and the first frame (and the opening) waits for it. Browsers without the extension block once, after the DOM has painted.
 
-`pickQuality()` chooses a tier from the device (save-data, memory, cores, screen): fbm octaves, march steps, pool reflections of the bottles only on `high`, and two resolutions: the **world** (high 1.15, medium 1, low 0.75 device pixels per CSS pixel) and the **screen** (`min(devicePixelRatio, 2)`, 1.5 on low). `AdaptiveScale` averages 45 frames: above 18 ms (under about 55 fps) it lowers the world first, then the screen (never below 1); under 11 ms it raises them again. The canvas is multisampled only on screens under 1.5 device pixels per CSS pixel. `?gl=tier:world[:screen]` forces a fixed profile (tests, packshots, low-power checks).
+`pickQuality()` chooses a tier from the device (save-data, memory, cores, screen). Each tier sets shader defines (fbm octaves, march steps, layers of the milk volume — 5 / 4 / 3 —, pool reflections of the bottles only on `high`) and two resolutions:
+
+| Tier   | World (device px per CSS px) | World floor | Screen layers (type, models) | Models: transmission / mirror | Canvas MSAA         |
+| ------ | ---------------------------- | ----------- | ---------------------------- | ----------------------------- | ------------------- |
+| high   | 1.5                          | 0.75        | `min(devicePixelRatio, 2)`   | 0.75 / 0.5 of the screen      | yes                 |
+| medium | 1.25                         | 0.7         | `min(devicePixelRatio, 2)`   | 0.5 / 0.33                    | yes                 |
+| low    | 0.85                         | 0.55        | `min(devicePixelRatio, 1.5)` | 0.5 / no reflection           | only under 1.5 dppx |
+
+The world is enlarged to the screen with a Catmull-Rom filter (five bilinear taps, `worldSharp()` in `composite.glsl`) instead of a bilinear stretch, so a world below the screen's resolution stays crisp. `AdaptiveScale` averages windows of 45 frames: it lowers the world (in tenths, down to its floor) only after two slow windows in a row (above 18 ms), raises it only after four fast ones (under 11 ms), and ignores the window that follows a change, so the resolution does not visibly step while scrolling. The screen layers (the type above all) are never lowered on the high and medium tiers; only the low tier may lower them, never below 1 CSS pixel. `?gl=tier:world[:screen]` forces a fixed profile (tests, packshots, low-power checks).
 
 ## Commerce
 
@@ -123,6 +131,6 @@ lab.html, src/lab/lab.ts          model comparison lab (development only)
 
 **Loading.** The layer is imported dynamically after the opening (not during it). The hero model loads first, then the others in sequence; each is compiled (`compileAsync`) before it appears, and appears with a noise dissolve (0.9 s; instant with reduced motion or `snap`). Models and textures are disposed with the layer.
 
-**Quality.** Transmission buffer at half resolution on every tier. The models are drawn at screen resolution (with MSAA), their mirrored reflection at a third of the resolution with a quarter-resolution transmission pass (off on the low tier). The raymarched reflection of packages in the pool is skipped when every visible package is a model.
+**Quality.** Transmission buffer at three quarters of the screen on the high tier (the refracted label and world stay legible), half elsewhere. The models are drawn at screen resolution with the canvas MSAA (kept on dense screens, except on the low tier), their mirrored reflection at half (high) or a third of the resolution with a quarter-resolution transmission pass (off on the low tier). The raymarched reflection of packages in the pool is skipped when every visible package is a model.
 
 **Reflection pass.** Before the main frame, `renderReflection()` draws the visible models mirrored about the water plane (`y → 2·flY − y`, clipped above the surface) into a small transparent target; the composite bends it with the water normals.

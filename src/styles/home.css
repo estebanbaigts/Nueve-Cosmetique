@@ -157,7 +157,8 @@
   /* one caption at a time: the old one leaves quickly, the new one waits for it */
   transition:
     opacity 0.35s var(--visc),
-    transform 0.35s var(--visc);
+    transform 0.35s var(--visc),
+    color 0.8s var(--visc);
   pointer-events: none;
 }
 .matter-cap[data-on='true'] {
@@ -166,7 +167,8 @@
   pointer-events: auto;
   transition:
     opacity 0.9s var(--visc) 0.4s,
-    transform 1.2s var(--visc) 0.4s;
+    transform 1.2s var(--visc) 0.4s,
+    color 0.8s var(--visc);
 }
 .matter-cap h2 {
   font-size: clamp(34px, 3.4vw, 52px);
@@ -332,11 +334,13 @@
 .col-menu button[aria-current='true'] {
   opacity: 1;
 }
+/* the page side of the picture: menu, the name (drawn by the shader), then
+   what the product is, its price and the action, in one left column */
 .col-info {
   position: absolute;
-  right: var(--pad);
-  bottom: clamp(28px, 7vh, 72px);
-  width: min(340px, 40vw);
+  left: var(--pad);
+  top: calc(44vh + 9vh);
+  width: min(360px, 32vw);
   display: grid;
   gap: 8px;
   border-top: 1px solid currentColor;
@@ -357,7 +361,7 @@
 }
 .col-arrows {
   position: absolute;
-  left: var(--pad);
+  right: var(--pad);
   bottom: clamp(28px, 7vh, 72px);
   display: flex;
   gap: 10px;
@@ -581,6 +585,8 @@
   }
   .col-info {
     left: var(--pad);
+    right: var(--pad);
+    top: auto;
     width: auto;
     bottom: 92px;
   }

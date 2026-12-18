@@ -92,10 +92,12 @@ export function glass(kind: GlassKind, world?: WorldUniforms): MeshPhysicalMater
   m.customProgramCacheKey = () => 'nv-glass';
   switch (kind) {
     case 'clear':
-      // thick, very slightly green-blue in its mass like real flint glass
+      // thick, very slightly green-blue in its mass like real flint glass, with a
+      // trace of dispersion at the shoulders and the base
       m.attenuationColor = new Color('#e9f6f3');
       m.attenuationDistance = 1.6;
       m.thickness = 0.32;
+      m.dispersion = 0.12;
       break;
     case 'frosted':
       // acid-etched: the highlights spread, the content reads as a soft shape
@@ -111,6 +113,7 @@ export function glass(kind: GlassKind, world?: WorldUniforms): MeshPhysicalMater
       m.attenuationColor = new Color('#7a3810');
       m.attenuationDistance = 0.38;
       m.thickness = 0.24;
+      m.dispersion = 0.08;
       m.color = new Color('#fff1df');
       break;
     case 'opal':
@@ -134,21 +137,31 @@ export function glass(kind: GlassKind, world?: WorldUniforms): MeshPhysicalMater
  * Fine vertical ribs around the package axis (a knurled collar, a ribbed pump
  * ring), as a normal perturbation: the source parts are smooth.
  */
-function addRibs(m: MeshPhysicalMaterial, count: number, depth: number, minR: number): void {
+function addRibs(
+  m: MeshPhysicalMaterial,
+  count: number,
+  depth: number,
+  minR: number,
+  brush = 0,
+): void {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uRibN = { value: count };
     shader.uniforms.uRibK = { value: depth };
     shader.uniforms.uRibR = { value: minR };
+    shader.uniforms.uBrush = { value: brush };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vRibXZ; varying vec3 vRibT;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec2 vRibXZ; varying vec3 vRibT; varying float vRibY;',
+      )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n  vRibXZ = position.xz;\n  vRibT = normalize(normalMatrix * vec3(-position.z, 0., position.x) + 1e-6);',
+        '#include <begin_vertex>\n  vRibXZ = position.xz;\n  vRibY = position.y;\n  vRibT = normalize(normalMatrix * vec3(-position.z, 0., position.x) + 1e-6);',
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec2 vRibXZ; varying vec3 vRibT; uniform float uRibN, uRibK, uRibR;',
+        '#include <common>\nvarying vec2 vRibXZ; varying vec3 vRibT; varying float vRibY; uniform float uRibN, uRibK, uRibR, uBrush;',
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -160,31 +173,48 @@ function addRibs(m: MeshPhysicalMaterial, count: number, depth: number, minR: nu
     // and only on the wide rings (a collar), not on a thin stem
     side *= step(uRibR, length(vRibXZ));
     normal = normalize(normal + normalize(vRibT) * sin(a) * uRibK * side);
+    // brushed metal: very fine circular grooves around the axis spread each
+    // highlight into a soft vertical band (the parts have no UVs for anisotropy)
+    if (uBrush > 0.) {
+      vec3 upV = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);
+      // the grooves fade before they get finer than the pixels (no shimmer)
+      float ph = vRibY * 1100.;
+      float fade = clamp(1. - fwidth(ph) / 2.5, 0., 1.);
+      float g = sin(ph) * .6 + sin(ph * 1.57 + 1.3) * .4;
+      normal = normalize(normal + upV * g * uBrush * fade);
+    }
   }`,
       );
   };
-  m.customProgramCacheKey = () => `nv-ribs-${count}-${minR}`;
+  m.customProgramCacheKey = () => `nv-ribs-${count}-${minR}-${brush}`;
 }
 
 /** `ribs`: knurl count around the axis; `ribMinR`: no ribs closer to the axis than this (model units). */
 export function metal(kind: MetalKind, ribs = 0, ribMinR = 0): MeshPhysicalMaterial {
   const m = new MeshPhysicalMaterial({ metalness: 1, roughness: 0.2, envMapIntensity: 1 });
   m.name = `metal-${kind}`;
-  if (ribs > 0) addRibs(m, ribs, 0.35, ribMinR);
+  if (ribs > 0 || kind === 'brushed')
+    addRibs(m, ribs, 0.35, ribMinR, kind === 'brushed' ? 0.07 : 0);
   switch (kind) {
     case 'silver':
-      // soft chrome: polished but not a mirror, so the softboxes stay broad
-      m.color = new Color('#e2dfdc');
-      m.roughness = 0.17;
+      // polished silver under a thin lacquer: crisp softbox lines, a second,
+      // sharper reflection on top, never a flat grey
+      m.color = new Color('#e6e3e0');
+      m.roughness = 0.12;
+      m.clearcoat = 0.6;
+      m.clearcoatRoughness = 0.03;
       break;
     case 'brushed':
-      m.color = new Color('#d6d3d1');
-      // brushed aluminium, without anisotropy: the parts have no UVs/tangents
-      m.roughness = 0.3;
+      // brushed aluminium: lighter, cooler, the highlights spread into bands
+      m.color = new Color('#d9d8d7');
+      m.roughness = 0.36;
       break;
     case 'gold':
-      m.color = new Color('#e3c48f');
-      m.roughness = 0.22;
+      // warm, slightly pink gold, polished
+      m.color = new Color('#e6c48c');
+      m.roughness = 0.16;
+      m.clearcoat = 0.4;
+      m.clearcoatRoughness = 0.05;
       break;
     case 'pearlMetal':
       m.color = new Color('#e8e2e4');
