@@ -73,9 +73,16 @@ float n2(vec2 p) {
   f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y);
 }
+// Octaves of fbm for the next calls: OCT for what is seen directly (the backdrop),
+// fewer for what is soft by nature (reflections, caustics, the depths of the milk):
+// the last octave is a sixteenth of the amplitude and does not show there.
+int FOCT = OCT;
 float fbm(vec2 p) {
   float v = 0., a = .5;
-  for (int i = 0; i < OCT; i++) { v += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; }
+  for (int i = 0; i < OCT; i++) {
+    if (i >= FOCT) { v += a * .5; break; }  // the mean of the missing octaves keeps the level
+    v += a * n2(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5;
+  }
   return v;
 }
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }

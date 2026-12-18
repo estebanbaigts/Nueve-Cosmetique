@@ -152,9 +152,13 @@ vec3 poolSimple(vec3 hp, vec3 rd, out vec3 n) {
   vec2 q = vec2(dot(rr, CR), dot(rr, CU)) * camF / max(dot(rr, CW), .08);
   bool wi = WORDIN;
   WORDIN = false;
+  // the reflected backdrop is bent and dimmed by the water: one octave less
+  FOCT = OCT - 1;
   vec3 refl = wallC(q * R.y + .5 * R, q);
   WORDIN = wi;
+  // the matters under the surface are soft and slow: one octave less too
   vec3 base = poolBody(hp, rd, n);
+  FOCT = OCT;
   // over the oil the sky is seen through a warm film
   refl = mix(refl, refl * vec3(.86, .68, .45), mW.z);
   float f0 = mix(.25, .05, clar);

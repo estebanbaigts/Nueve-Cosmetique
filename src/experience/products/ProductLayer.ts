@@ -15,7 +15,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
-import type { QualityTier } from '../gl/quality';
+import type { EffectsLevel, QualityTier } from '../gl/quality';
 import type { StageState } from '../stage/stage';
 import { PRODUCT_ASSETS, type ProductAsset } from './assets';
 import { fetchModel, loadProductModel, type ProductModel } from './loader';
@@ -81,12 +81,19 @@ export class ProductLayer {
   private clock = 0;
   private disposed = false;
   private readonly instant: boolean;
-  /** Size of the mirrored pass relative to the screen. */
-  private readonly mirrorScale: number;
+  /** Size of the mirrored pass relative to the screen, and of the transmission pass, at full quality. */
+  private readonly mirrorBase: number;
+  private readonly transmissionBase: number;
+  private mirrorScale: number;
+  /** See EffectsLevel (quality.ts): 2 = the models are not reflected in the water. */
+  private effects: EffectsLevel = 0;
+  private width = 1;
+  private height = 1;
 
   constructor(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, options: ProductLayerOptions) {
     this.instant = options.instant ?? false;
-    this.mirrorScale = options.tier === 'high' ? 0.5 : 1 / 3;
+    this.mirrorBase = options.tier === 'high' ? 0.5 : 1 / 3;
+    this.mirrorScale = this.mirrorBase;
     this.three = new WebGLRenderer({ canvas, context: gl, antialias: false });
     const r = this.three;
     r.autoClear = true;
@@ -98,7 +105,8 @@ export class ProductLayer {
     // The transmission pass is the costliest part. What it shows through the
     // glass is the label behind and the world: three quarters of the screen on
     // the high tier keeps the refracted type legible, half elsewhere.
-    r.transmissionResolutionScale = options.tier === 'high' ? 0.75 : 0.5;
+    this.transmissionBase = options.tier === 'high' ? 0.75 : 0.5;
+    r.transmissionResolutionScale = this.transmissionBase;
     this.backdrop = new WebGLRenderTarget(1, 1, {
       colorSpace: SRGBColorSpace,
       depthBuffer: false,
@@ -220,13 +228,30 @@ export class ProductLayer {
     return this.framebuffer;
   }
 
+  /**
+   * Lowers what the layer spends when the device is slow (driven by the
+   * adaptive loop): the mirrored pass and the transmission pass are reduced
+   * by a third, then the mirrored pass is given up.
+   */
+  setEffects(level: EffectsLevel): void {
+    if (level === this.effects) return;
+    this.effects = level;
+    const k = level === 0 ? 1 : 2 / 3;
+    this.three.transmissionResolutionScale = this.transmissionBase * k;
+    this.mirrorScale = this.mirrorBase * k;
+    this.setSize(this.width, this.height);
+  }
+
   setSize(width: number, height: number): void {
+    this.width = width;
+    this.height = height;
     const r = this.three;
     r.setSize(width, height, false);
     this.backdrop.setSize(width, height);
     // half (high tier) or a third of the screen: the reflection is bent and softened by the water
     const k = this.mirrorScale;
     this.mirror?.setSize(Math.max(1, Math.round(width * k)), Math.max(1, Math.round(height * k)));
+    this.mirrorFresh = false;
     this.world.resolution.value.set(width, height);
     // make three allocate the target, then hand its framebuffer to the shader pass
     r.setRenderTarget(this.backdrop);
@@ -278,8 +303,16 @@ export class ProductLayer {
    */
   renderReflection(st: StageState): WebGLTexture | null {
     const target = this.mirror;
-    if (!target || st.flA < 0.5 || !this.place(st)) return null;
+    if (!target || this.effects >= 2 || st.flA < 0.5 || !this.place(st)) {
+      this.mirrorFresh = false;
+      return null;
+    }
     const r = this.three;
+    // reduced effects: the reflection is drawn every other frame (the water bends
+    // and blurs it; one frame of delay does not show)
+    this.mirrorTick += 1;
+    if (this.effects >= 1 && this.mirrorFresh && this.mirrorTick % 2 === 1)
+      return this.mirrorTexture();
     r.resetState();
     for (const s of this.slots) {
       if (!s.holder.visible) continue;
@@ -300,8 +333,18 @@ export class ProductLayer {
     this.floor.normal.set(0, 1, 0);
     this.background.visible = true;
     r.resetState();
-    const tex = (r.properties.get(target.texture) as { __webglTexture?: WebGLTexture })
-      .__webglTexture;
+    this.mirrorFresh = true;
+    return this.mirrorTexture();
+  }
+
+  private mirrorTick = 0;
+  /** The mirror target holds a picture of the current size. */
+  private mirrorFresh = false;
+  private mirrorTexture(): WebGLTexture | null {
+    if (!this.mirror) return null;
+    const tex = (
+      this.three.properties.get(this.mirror.texture) as { __webglTexture?: WebGLTexture }
+    ).__webglTexture;
     return tex ?? null;
   }
 
